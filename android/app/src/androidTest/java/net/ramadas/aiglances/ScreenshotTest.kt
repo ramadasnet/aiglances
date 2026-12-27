@@ -260,6 +260,56 @@ class ScreenshotTest {
         }
     }
 
+    /** The connected server's QR code for another phone: behind the phone's PIN, never in a screenshot, gone in the background. */
+    @Test
+    fun shareServer() {
+        val arguments = InstrumentationRegistry.getArguments()
+        val url = arguments.getString("serverUrl")
+        val token = arguments.getString("serverToken")
+        assumeTrue("No companion server to test with", url != null && token != null)
+        wallpaper(dark = false)
+        runBlocking { Demo.startWithServer(app, url!!, token!!) }
+        val code = By.descContains("QR code that connects")
+        fun share() {
+            open(MainActivity.serverIntent(app))
+            find(By.text("Share with another phone")).click()
+        }
+
+        device.executeShellCommand("locksettings set-pin 1234")
+        try {
+            share()
+            find(By.textContains("Confirm that it's you"))
+            assertEquals(false, device.hasObject(code))
+            device.pressBack()
+            find(By.text("Disconnect"))
+            assertEquals(false, device.hasObject(code))
+
+            find(By.text("Share with another phone")).click()
+            find(By.textContains("Confirm that it's you"))
+            SystemClock.sleep(1_000)
+            device.executeShellCommand("input text 1234")
+            device.pressEnter()
+            find(code)
+            SystemClock.sleep(1_000)
+            save("server-code-blocked")
+            saveSecure("server-code")
+
+            device.pressHome()
+            SystemClock.sleep(1_500)
+            app.startActivity(MainActivity.intent(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            find(By.text("Disconnect"))
+            assertEquals(false, device.hasObject(code))
+        } finally {
+            device.executeShellCommand("locksettings clear --old 1234")
+        }
+
+        device.executeShellCommand("cmd uimode night yes")
+        share()
+        find(code)
+        SystemClock.sleep(1_000)
+        saveSecure("server-code-dark")
+    }
+
     /** The demo that anyone can start, also in a release: from the address "demo" to widgets, and out again. All offline. */
     @Test
     fun demoServer() {
