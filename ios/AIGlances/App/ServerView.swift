@@ -170,7 +170,10 @@ struct ServerView: View {
     private var actions: some View {
         Section {
             Button("Share with another phone", action: share)
-            Button("Change address or token") { isEditing = true }
+            Button("Change address or token") {
+                problem = nil
+                isEditing = true
+            }
             Button("Disconnect", role: .destructive) { isConfirming = true }
                 .confirmationDialog("Disconnect the server?", isPresented: $isConfirming, titleVisibility: .visible) {
                     Button("Disconnect", role: .destructive) {
@@ -190,7 +193,10 @@ struct ServerView: View {
         guard !isBusy else { return }
         isBusy = true
         Task {
-            (shared, problem) = await model.share()
+            let answer = await model.share()
+            // The user may have left the app in the meantime, and must not find the code open later.
+            shared = UIApplication.shared.applicationState == .background ? nil : answer.link
+            problem = answer.problem
             isBusy = false
         }
     }

@@ -37,7 +37,7 @@ struct ServerCodeView: View {
         .navigationTitle("Share with another phone")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { code = qrCode(link.text) }
-        .onChange(of: phase) { if $1 == .background { dismiss() } }
+        .onChange(of: phase, initial: true) { if $1 == .background { dismiss() } }
     }
 
     /// Dark on white in every appearance, because not every camera reads the reverse.
@@ -45,14 +45,22 @@ struct ServerCodeView: View {
         RoundedRectangle(cornerRadius: 16).fill(.white).aspectRatio(1, contentMode: .fit)
             .overlay {
                 if isCaptured {
-                    Text("Hidden while the screen is recorded or mirrored").foregroundStyle(.black).multilineTextAlignment(.center).padding()
-                } else if phase == .active, let code {
-                    // The space around it is part of the code: cameras need it to find the edges.
-                    Image(code, scale: 1, label: Text("QR code that connects another phone to \(link.url)"))
-                        .interpolation(.none).resizable().padding(28)
+                    note("Hidden while the screen is recorded or mirrored")
+                } else if phase == .active {
+                    if let code {
+                        // The space around it is part of the code: cameras need it to find the edges.
+                        Image(code, scale: 1, label: Text("QR code that connects another phone to \(link.url)"))
+                            .interpolation(.none).resizable().padding(28)
+                    } else {
+                        note("The QR code can't be made. The address or the token is too long.")
+                    }
                 }
             }
             .accessibilityIgnoresInvertColors()
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).foregroundStyle(.black).multilineTextAlignment(.center).padding()
     }
 }
 
