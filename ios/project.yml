@@ -35,6 +35,7 @@ targets:
           - CFBundleURLName: net.ramadas.aiglances
             CFBundleURLSchemes: [aiglances]
         ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: AI Glances asks for Face ID before it shows the QR code that connects another phone to your server.
         NSLocalNetworkUsageDescription: AI Glances reads your usage from the companion server on your own network.
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
