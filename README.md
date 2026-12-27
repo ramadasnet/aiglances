@@ -27,7 +27,7 @@ npm start
 
 No domain or VPN? Run `npm run relay` and choose "AI Glances relay" in the app. The computer encrypts the figures and uploads them to a [relay](relay/README.md) that can't read them. Uploading is off unless you turn it on. Every push to master that changes `relay/` deploys the relay to Cloudflare Workers.
 
-To connect another phone, open the server in the app and tap "Share with another phone". After you unlock the phone, it shows a QR code like the one on your computer. Scan it with the other phone's camera. Whoever scans it can read your usage from the server.
+To connect another phone, open the server in the app and tap "Share with another phone". If the phone has a screen lock, unlock it. Then it shows a QR code like the one on your computer. Scan it with the other phone's camera. Whoever scans it can read your usage from the server.
 
 Without a computer that is always on, you can give the app an API key for eight of the providers instead. A provider with a key in the app uses that key, also when a server is connected.
 
@@ -57,7 +57,7 @@ The app says the same on each provider's screen. Unofficial addresses can change
 
 ## Your keys
 
-Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. A relay code is never sent. The QR code for another phone contains the server's token, so it shows only after you unlock the phone, stays out of screenshots and the recent apps list, and closes when you leave the app. Nothing goes to us unless you choose the relay, which gets only encrypted figures. See the [privacy policy](PRIVACY.md).
+Keys and the server's token are encrypted with a key that stays in Android's Keystore. They are left out of backups and device transfers, never logged, and sent only to their own provider or to your server. A relay code is never sent. The QR code for another phone contains the server's token or the relay code. If the phone has a screen lock, the app asks for it before the code shows. The code stays out of screenshots and the recent apps list, and closes when you leave the app. Nothing goes to us unless you choose the relay, which gets only encrypted figures. See the [privacy policy](PRIVACY.md).
 
 The app talks to providers over HTTPS only. For your own server it also accepts plain HTTP, but only at a private address: this device, a home network, or a VPN. Android can't limit plain HTTP to an address that you type in, so it is allowed in the app's network settings and the app itself checks the address before every request. [What plain HTTP means for you](companion/README.md#plain-http).
 
