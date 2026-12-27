@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import androidx.core.os.BundleCompat
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.data.AppState
+import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.ui.MainActivity
@@ -29,7 +30,7 @@ class WidgetUpdater(private val app: App) {
             val kind = kindOf(id) ?: return@forEach
             val config = state.widgets[id] ?: state.defaultConfig(kind)
             val content = widgetContent(state, config, app.jobs.isBatterySaver, now)
-            val actions = WidgetActions(openIntent(id, content, state), refreshIntent(id))
+            val actions = actions(id, config.kind, content, state)
             // One layout for each size the launcher may use (portrait and landscape), so rotating needs no update.
             manager.updateAppWidget(
                 id,
@@ -68,16 +69,18 @@ class WidgetUpdater(private val app: App) {
         ).filter { it.width > 0 && it.height > 0 }.distinct().ifEmpty { listOf(typicalSize(kind)) }
     }
 
-    /** A tap opens what helps most: the sign-in when that is needed, the editor when nothing is chosen, else the app. */
-    private fun openIntent(id: Int, content: List<ProviderContent>, state: AppState): PendingIntent {
+    internal fun actions(id: Int, kind: WidgetKind, content: List<ProviderContent>, state: AppState): WidgetActions {
         val broken = content.firstOrNull { it.status == Status.SIGN_IN || it.status == Status.NOT_CONNECTED }
         val intent = when {
             content.isEmpty() -> WidgetEditorActivity.edit(app, id)
+            kind != WidgetKind.LIST -> MainActivity.intent(app, content.first().provider)
             broken != null && state.accounts[broken.provider]?.fromServer == true -> MainActivity.serverIntent(app)
             broken != null -> MainActivity.intent(app, broken.provider)
             else -> MainActivity.intent(app)
         }
-        return PendingIntent.getActivity(app, id, intent, FLAGS)
+        return WidgetActions(PendingIntent.getActivity(app, id, intent, FLAGS), refreshIntent(id)) { provider ->
+            PendingIntent.getActivity(app, id, MainActivity.intent(app, provider), FLAGS)
+        }
     }
 
     private fun refreshIntent(id: Int): PendingIntent {

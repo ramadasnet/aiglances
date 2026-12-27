@@ -61,7 +61,7 @@ struct Monogram: View {
 /// The icon, name and one line at the top of a sheet.
 struct SheetHeader<Icon: View>: View {
     var title: String
-    var subtitle: String
+    var subtitle: String?
     @ViewBuilder var icon: Icon
 
     var body: some View {
@@ -69,7 +69,7 @@ struct SheetHeader<Icon: View>: View {
             icon
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(.secondary) }
             }
         }
     }

@@ -12,13 +12,14 @@ struct WidgetContentView: View {
     var content: [ProviderContent]
     var palette: WidgetPalette
     var formats: Formats
+    var linksProviders = false
 
     var body: some View {
         if let first = content.first {
             switch config.kind {
             case .square: SquareView(config: config, item: first, palette: palette, formats: formats)
             case .bar: BarView(config: config, item: first, palette: palette, formats: formats)
-            case .list: ListView(config: config, content: content, palette: palette, formats: formats)
+            case .list: ListView(config: config, content: content, palette: palette, formats: formats, linksProviders: linksProviders)
             }
         } else {
             VStack(spacing: 6) {
@@ -235,6 +236,7 @@ private struct ListView: View {
     var content: [ProviderContent]
     var palette: WidgetPalette
     var formats: Formats
+    var linksProviders: Bool
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -247,10 +249,11 @@ private struct ListView: View {
         return VStack(alignment: .leading, spacing: compact ? 0 : 8) {
             VStack(alignment: .leading, spacing: compact ? 4 : 8) {
                 ForEach(content.prefix(count), id: \.provider) { item in
-                    if compact {
-                        CompactMeterLine(config: config, item: item, palette: palette, formats: formats)
+                    if linksProviders, let url = AppLink.provider(item.provider) {
+                        Link(destination: url) { row(item, compact: compact).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
                     } else {
-                        MeterLine(config: config, item: item, meter: item.main, named: true, palette: palette, formats: formats)
+                        row(item, compact: compact)
                     }
                 }
             }
@@ -264,6 +267,14 @@ private struct ListView: View {
                 RefreshButton(content: content, palette: palette)
             }
             .padding(.top, compact ? 4 : 0)
+        }
+    }
+
+    @ViewBuilder private func row(_ item: ProviderContent, compact: Bool) -> some View {
+        if compact {
+            CompactMeterLine(config: config, item: item, palette: palette, formats: formats)
+        } else {
+            MeterLine(config: config, item: item, meter: item.main, named: true, palette: palette, formats: formats)
         }
     }
 
