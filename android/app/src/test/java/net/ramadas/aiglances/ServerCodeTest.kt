@@ -40,6 +40,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import kotlin.random.Random
 
@@ -57,6 +58,7 @@ class ShadowCredentials {
     @Implementation
     fun get(name: String): String? {
         reads++
+        gate?.await()
         return token.takeIf { name == "server $ADDRESS" }
     }
 
@@ -64,6 +66,9 @@ class ShadowCredentials {
         const val ADDRESS = "https://glances.example.com"
         var token: String? = null
         var reads = 0
+
+        /** Keeps the token back until the test opens it. */
+        var gate: CountDownLatch? = null
     }
 }
 
@@ -102,6 +107,7 @@ class ServerCodeTest {
     fun setUp() {
         ShadowCredentials.token = "made-up & token"
         ShadowCredentials.reads = 0
+        ShadowCredentials.gate = null
         ShadowPrompt.asked = null
     }
 
@@ -168,11 +174,28 @@ class ServerCodeTest {
     }
 
     @Test
-    fun `a token that is gone is said`() {
-        ShadowCredentials.token = null
-        open(AppState(server = server)).use {
+    fun `a code that is ready after the app was left never shows`() {
+        val gate = CountDownLatch(1).also { ShadowCredentials.gate = it }
+        open(AppState(server = server)).use { scenario ->
             compose.onNodeWithText("Share with another phone").performClick()
-            compose.waitUntil(5_000) { compose.onAllNodes(hasText("can't be read", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { ShadowCredentials.reads == 1 }
+            scenario.moveToState(Lifecycle.State.CREATED)
+            gate.countDown()
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.waitUntil(5_000) { !isSecure }
+            compose.onNodeWithText("Share with another phone").assertExists()
+            compose.onNode(code).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `a code that can't be made is said`() {
+        for (token in listOf(null, "x".repeat(3_000))) {
+            ShadowCredentials.token = token
+            open(AppState(server = server)).use {
+                compose.onNodeWithText("Share with another phone").performClick()
+                compose.waitUntil(5_000) { compose.onAllNodes(hasText("can't be made", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            }
         }
     }
 

@@ -43,8 +43,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import io.nayuki.qrcodegen.QrCode
 import kotlinx.coroutines.suspendCancellableCoroutine
 import net.ramadas.aiglances.R
@@ -100,10 +98,9 @@ fun qrCode(text: String): Bitmap {
     return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
 }
 
-/** Shows [server]'s QR code for another phone, until the app goes to the background. */
+/** Shows [server]'s QR code for another phone. */
 @Composable
-fun ColumnScope.ServerCode(server: Server, code: Bitmap, onHide: () -> Unit, onDismiss: () -> Unit) {
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onHide() }
+fun ColumnScope.ServerCode(server: Server, code: Bitmap, onDismiss: () -> Unit) {
     HoldScreen()
     val window = LocalWindowInfo.current.containerDpSize
     val title = stringResource(R.string.server_share)

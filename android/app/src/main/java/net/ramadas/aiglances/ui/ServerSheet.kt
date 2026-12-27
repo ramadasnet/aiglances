@@ -30,7 +30,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
+import io.nayuki.qrcodegen.DataTooLongException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.ramadas.aiglances.App
@@ -56,8 +63,10 @@ fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> 
     var editing by remember { mutableStateOf(server == null || setup.link != null || server.error == UsageError.SIGN_IN) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val unreadable = stringResource(R.string.server_share_failed)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val failed = stringResource(R.string.server_share_failed)
     var sharing by remember { mutableStateOf(false) }
+    var making by remember { mutableStateOf<Job?>(null) }
     var shareFailure by remember { mutableStateOf<String?>(null) }
     // Holds the token, so like the form's it is never saved with the instance state.
     var code by remember(server?.keyName) { mutableStateOf<Bitmap?>(null) }
@@ -69,22 +78,33 @@ fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> 
         scope.launch {
             try {
                 if (unlock(context)) {
+                    // Some phones ask for the PIN on a screen of their own, so being left only counts from here on.
+                    lifecycle.withStarted { making = coroutineContext.job }
                     code = withContext(Dispatchers.IO) { app.usage.setupLink()?.let { qrCode(it.toText()) } }
-                    if (code == null) shareFailure = unreadable
+                    if (code == null) shareFailure = failed
                 }
             } catch (e: UnlockException) {
                 shareFailure = e.message
+            } catch (_: DataTooLongException) {
+                shareFailure = failed
             } finally {
+                making = null
                 sharing = false
             }
         }
+    }
+
+    // Leaving the app hides the code, and stops one that isn't ready yet.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        making?.cancel()
+        code = null
     }
 
     // Secure from the tap on, so before there is a code to show.
     SetupSheet(secure = editing || sharing || code != null, onDismiss) {
         val shown = code
         if (shown != null && server != null && !server.isDemo) {
-            ServerCode(server, shown, onHide = { code = null }, onDismiss)
+            ServerCode(server, shown, onDismiss)
             return@SetupSheet
         }
         SheetHeader(

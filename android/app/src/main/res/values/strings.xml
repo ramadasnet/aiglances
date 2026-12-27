@@ -117,7 +117,7 @@
     <string name="server_share_local">This address only works on your home network or VPN, so the other phone must be on it too.</string>
     <string name="server_share_warning">Whoever scans this code can read your usage from this server. Show it only to people you trust.</string>
     <string name="server_share_code">QR code that connects another phone to %1$s</string>
-    <string name="server_share_failed">The saved token can\'t be read. Tap Change to enter it again.</string>
+    <string name="server_share_failed">The QR code can\'t be made. Tap Change to check the address and enter the token again.</string>
     <string name="missing_on_server">Your server says: %1$s</string>
     <string name="use_own_key">Use an API key instead</string>
     <string name="own_key_wins">With a key here, this app asks %1$s directly instead of your server.</string>
