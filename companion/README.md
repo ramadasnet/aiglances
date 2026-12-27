@@ -28,6 +28,8 @@ npm run link    # shows the address, the token and a QR code
 
 Scan the code with the phone's camera. If the camera only shows text, copy it and paste it into the app's Address field. You can also type the address and token.
 
+A phone that is already connected can show this code too: open the server in its app and tap "Share with another phone".
+
 ## Relay
 
 ```bash

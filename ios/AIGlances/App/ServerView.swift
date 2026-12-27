@@ -17,6 +17,8 @@ struct ServerView: View {
     @State private var isBusy = false
     @State private var isConfirming = false
     @State private var problem: String?
+    /// Holds the token, only while its QR code shows.
+    @State private var shared: SetupLink?
 
     private var url: String? { serverUrl(address) }
     private var isDemo: Bool { url == DemoServer.address }
@@ -46,6 +48,7 @@ struct ServerView: View {
                 else if server?.isDemo == true { leaveDemo }
                 else if server != nil { actions }
             }
+            .navigationDestination(item: $shared) { ServerCodeView(link: $0) }
             .navigationTitle("Companion server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -64,6 +67,7 @@ struct ServerView: View {
             isRelay = link?.isRelay ?? server?.isRelay ?? false
             isEditing = server == nil || link != nil || server?.error == .signIn
             problem = nil
+            shared = nil
         }
     }
 
@@ -165,7 +169,11 @@ struct ServerView: View {
 
     private var actions: some View {
         Section {
-            Button("Change address or token") { isEditing = true }
+            Button("Share with another phone", action: share)
+            Button("Change address or token") {
+                problem = nil
+                isEditing = true
+            }
             Button("Disconnect", role: .destructive) { isConfirming = true }
                 .confirmationDialog("Disconnect the server?", isPresented: $isConfirming, titleVisibility: .visible) {
                     Button("Disconnect", role: .destructive) {
@@ -178,6 +186,18 @@ struct ServerView: View {
                     Text("The token is deleted from this device. Widgets that show its providers stay, but stop updating.")
                 }
             if let problem { ProblemText(problem) }
+        }
+    }
+
+    private func share() {
+        guard !isBusy else { return }
+        isBusy = true
+        Task {
+            let answer = await model.share()
+            // The user may have left the app in the meantime, and must not find the code open later.
+            shared = UIApplication.shared.applicationState == .background ? nil : answer.link
+            problem = answer.problem
+            isBusy = false
         }
     }
 

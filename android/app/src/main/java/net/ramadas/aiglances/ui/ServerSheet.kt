@@ -1,5 +1,6 @@
 package net.ramadas.aiglances.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,7 +30,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withStarted
+import io.nayuki.qrcodegen.DataTooLongException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AppState
@@ -37,6 +48,7 @@ import net.ramadas.aiglances.data.DEMO_ADDRESS
 import net.ramadas.aiglances.data.Server
 import net.ramadas.aiglances.data.SetupLink
 import net.ramadas.aiglances.data.UsageError
+import net.ramadas.aiglances.data.keyName
 import net.ramadas.aiglances.data.serverUrl
 import net.ramadas.aiglances.providers.Relay
 
@@ -45,12 +57,62 @@ class ServerSetup(val link: SetupLink? = null)
 
 private const val GUIDE = "https://github.com/ramadasnet/aiglances/tree/master/companion#readme"
 
+/** How long the app may take to return from the phone's own unlock screen. */
+private const val BACK_MILLIS = 3_000L
+
 /** Connects the companion server, or shows the one that is connected. */
 @Composable
 fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> Unit) {
     val server = state.server
     var editing by remember { mutableStateOf(server == null || setup.link != null || server.error == UsageError.SIGN_IN) }
-    SetupSheet(secure = editing, onDismiss) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val failed = stringResource(R.string.server_share_failed)
+    var sharing by remember { mutableStateOf(false) }
+    var making by remember { mutableStateOf<Job?>(null) }
+    var shareFailure by remember { mutableStateOf<String?>(null) }
+    // Holds the token, so like the form's it is never saved with the instance state.
+    var code by remember(server?.keyName) { mutableStateOf<Bitmap?>(null) }
+
+    fun share() {
+        if (sharing) return
+        sharing = true
+        shareFailure = null
+        scope.launch {
+            try {
+                if (unlock(context)) {
+                    // Some phones ask for the PIN on a screen of their own. So being left only counts once the app is back,
+                    // which has to be right away: the code must not show up when it is opened again later.
+                    val job = coroutineContext.job
+                    withTimeoutOrNull(BACK_MILLIS) { lifecycle.withStarted { making = job } } ?: return@launch
+                    code = withContext(Dispatchers.IO) { app.usage.setupLink()?.let { qrCode(it.toText()) } }
+                    if (code == null) shareFailure = failed
+                }
+            } catch (e: UnlockException) {
+                shareFailure = e.message
+            } catch (_: DataTooLongException) {
+                shareFailure = failed
+            } finally {
+                making = null
+                sharing = false
+            }
+        }
+    }
+
+    // Leaving the app hides the code, and stops one that isn't ready yet.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        making?.cancel()
+        code = null
+    }
+
+    // Secure from the tap on, so before there is a code to show.
+    SetupSheet(secure = editing || sharing || code != null, onDismiss) {
+        val shown = code
+        if (shown != null && server != null && !server.isDemo) {
+            ServerCode(server, shown, onDismiss)
+            return@SetupSheet
+        }
         SheetHeader(
             stringResource(R.string.server),
             when {
@@ -64,7 +126,6 @@ fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> 
             Text(stringResource(R.string.demo_text), style = MaterialTheme.typography.bodyMedium)
             state.paused?.let { Text(stringResource(R.string.demo_keeps_server, it.server.url), style = MaterialTheme.typography.bodyMedium) }
         } else if (server != null) {
-            val context = LocalContext.current
             if (server.error != null) ErrorText(stringResource(serverErrorText(server.error)))
             else Text(
                 if (state.accounts.values.none { it.fromServer }) stringResource(R.string.server_empty) else Formats(context).updated(server.fetchedAt),
@@ -77,7 +138,10 @@ fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> 
             // The demo has no address or token to change, and the server from before it is the one a new address replaces.
             editing -> ServerForm(app, setup.link, state.paused?.server ?: server?.takeUnless { it.isDemo }, onDismiss)
             server?.isDemo == true -> LeaveDemo(app, onDismiss)
-            else -> ServerActions(app, onChange = { editing = true }, onDismiss)
+            else -> {
+                shareFailure?.let { ErrorText(it) }
+                ServerActions(app, onShare = ::share, onChange = { editing = true }, onDismiss)
+            }
         }
     }
 }
@@ -211,8 +275,9 @@ private fun LeaveDemo(app: App, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ServerActions(app: App, onChange: () -> Unit, onDismiss: () -> Unit) {
+private fun ServerActions(app: App, onShare: () -> Unit, onChange: () -> Unit, onDismiss: () -> Unit) {
     var confirming by remember { mutableStateOf(false) }
+    FilledTonalButton(onShare) { Text(stringResource(R.string.server_share)) }
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),

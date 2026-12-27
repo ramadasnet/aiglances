@@ -111,6 +111,13 @@
     <string name="server_error_unreadable">That isn\'t an AI Glances server, or its version doesn\'t match this app.</string>
     <string name="server_error_insecure">Plain HTTP works only on private networks. Use https://, or the server\'s address on your home network or VPN.</string>
     <string name="server_demo_hint">No server yet? Type \"demo\" to try the app with sample data.</string>
+    <string name="server_share">Share with another phone</string>
+    <string name="server_share_unlock">Confirm that it\'s you to show the QR code.</string>
+    <string name="server_share_steps">Install AI Glances on the other phone first. Then scan this code with its camera.</string>
+    <string name="server_share_local">This address only works on your home network or VPN, so the other phone must be on it too.</string>
+    <string name="server_share_warning">Whoever scans this code can read your usage from this server. Show it only to people you trust.</string>
+    <string name="server_share_code">QR code that connects another phone to %1$s</string>
+    <string name="server_share_failed">The QR code can\'t be made. Tap Change to check the address and enter the token again.</string>
     <string name="missing_on_server">Your server says: %1$s</string>
     <string name="use_own_key">Use an API key instead</string>
     <string name="own_key_wins">With a key here, this app asks %1$s directly instead of your server.</string>
@@ -142,6 +149,7 @@
     <string name="replace_key">Replace key</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
     <string name="disconnect">Disconnect</string>
     <string name="disconnect_title">Disconnect %1$s?</string>
     <string name="disconnect_text">The key is deleted from this device. Widgets that show %1$s stay, but stop updating.</string>

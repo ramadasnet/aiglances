@@ -1,3 +1,4 @@
+import LocalAuthentication
 import Observation
 import SwiftUI
 import WidgetKit
@@ -97,6 +98,18 @@ final class AppModel {
                 error = try await self.repository.connectServer(url, token: token, isRelay: isRelay)
             }
             return error?.serverProblem(url)
+        }
+    }
+
+    /// What another phone needs from the server's QR code, or what went wrong. Both are nil when the user doesn't unlock.
+    func share(unlock: () async throws -> Bool = DeviceOwner.confirm) async -> (link: SetupLink?, problem: String?) {
+        let unreadable = "The saved token can't be read. Tap “Change address or token” to enter it again."
+        do {
+            guard try await unlock() else { return (nil, nil) }
+            let link = try await repository.setupLink()
+            return (link, link == nil ? unreadable : nil)
+        } catch {
+            return (nil, (error as? LAError)?.localizedDescription ?? unreadable)
         }
     }
 

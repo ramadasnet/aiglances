@@ -90,6 +90,9 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // For tests that open the app's screens.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 // Google Play: `publishReleaseBundle` uploads to open testing, or to another track with --track.
@@ -139,10 +142,15 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.qrcodegen)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    // Reads the QR codes that the app draws.
+    testImplementation(libs.zxing.core)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)

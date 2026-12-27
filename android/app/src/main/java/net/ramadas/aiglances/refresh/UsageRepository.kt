@@ -19,6 +19,7 @@ import net.ramadas.aiglances.data.DEMO_ADDRESS
 import net.ramadas.aiglances.data.Http
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.Server
+import net.ramadas.aiglances.data.SetupLink
 import net.ramadas.aiglances.data.UsageError
 import net.ramadas.aiglances.data.UsageException
 import net.ramadas.aiglances.data.UsageRecord
@@ -145,6 +146,12 @@ class UsageRepository(
     /** Ends the demo and restores any server from before it. Calling it again after the demo has ended does nothing. */
     suspend fun leaveDemo() {
         store.updateData { if (it.server?.isDemo == true) it.withoutServer() else it }
+    }
+
+    /** What the server's own QR code contains. Null without a real server, or when its token can't be read. */
+    suspend fun setupLink(): SetupLink? {
+        val server = store.data.first().server?.takeUnless { it.isDemo } ?: return null
+        return credentials.get(server.keyName)?.let { SetupLink(server.url, it, server.isRelay) }
     }
 
     /** The relay's answer is as old as its upload, which the newest reading is closest to. */

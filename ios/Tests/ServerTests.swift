@@ -105,6 +105,42 @@ struct ServerAddressTests {
         ] { #expect(SetupLink(text) == nil, "\(text)") }
     }
 
+    @Test(arguments: [
+        SetupLink(url: "http://192.168.1.20:8377", token: "abc_DEF-123", isRelay: false),
+        SetupLink(url: "https://relay.example.com", token: "relay_AAECAwQFBgc", isRelay: true),
+        SetupLink(url: "http://[fd00::5]:8377/a%20b", token: "~a+b c&d=e%/?#é€😀*-._!'()\"\\", isRelay: false),
+        SetupLink(url: "https://glances.example.com/x", token: "&mode=relay", isRelay: false),
+        SetupLink(url: "https://glances.example.com/x", token: "%2B+%zz&token=other", isRelay: true),
+    ])
+    func aLinkReadsBackAsItWasWritten(link: SetupLink) throws {
+        #expect(SetupLink(link.text) == link)
+        // The way another phone's camera opens it.
+        #expect(AppLink(try #require(URL(string: link.text))) == .server(link))
+    }
+
+    @Test func aLinkIsWrittenLikeTheServersOwn() {
+        // Made by setupLink in companion/src/network.ts.
+        #expect(SetupLink(url: "https://glances.example.com/a b", token: "~a+b c&d=e%/?#é€😀*-._!'()\"\\", isRelay: true).text ==
+            "aiglances://server?url=https%3A%2F%2Fglances.example.com%2Fa+b&token=%7Ea%2Bb+c%26d%3De%25%2F%3F%23%C3%A9%E2%82%AC%F0%9F%98%80*-._%21%27%28%29%22%5C&mode=relay")
+    }
+
+    @Test func onlyAConnectedServerCanBeShared() async throws {
+        let credentials = MemoryCredentials()
+        let repository = UsageRepository(store: try temporaryStore(), credentials: credentials, http: StubHttp { _, _, _ in
+            HttpResult(200, #"{"version":1,"generatedAt":"2026-12-23T12:00:00Z","providers":[]}"#)
+        })
+        #expect(try await repository.setupLink() == nil)
+        #expect(try await repository.connectServer(url, token: "made-up&token+%2B") == nil)
+        #expect(try await repository.setupLink() == SetupLink(url: url, token: "made-up&token+%2B", isRelay: false))
+        // Not the demo, and not the server that waits behind it.
+        #expect(try await repository.connectServer("demo", token: "") == nil)
+        #expect(try await repository.setupLink() == nil)
+        try await repository.leaveDemo()
+        #expect(try await repository.setupLink()?.token == "made-up&token+%2B")
+        credentials.keys.value = [:]
+        #expect(try await repository.setupLink() == nil)
+    }
+
     @Test func plainHttpStaysInPrivateNetworks() async {
         for address in [
             "127.0.0.1", "10.0.2.2", "172.31.0.1", "192.168.1.20", "169.254.1.1", "100.64.0.1", "100.127.255.1", "::1", "fd7a::1", "fe80::1",
