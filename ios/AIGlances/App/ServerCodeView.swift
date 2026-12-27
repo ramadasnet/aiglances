@@ -12,6 +12,7 @@ struct ServerCodeView: View {
     let link: SetupLink
 
     @State private var code: CGImage?
+    @State private var hasFailed = false
 
     var body: some View {
         // In landscape everything fits next to the code.
@@ -36,7 +37,10 @@ struct ServerCodeView: View {
         }
         .navigationTitle("Share with another phone")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { code = qrCode(link.text) }
+        .onAppear {
+            code = qrCode(link.text)
+            hasFailed = code == nil
+        }
         .onChange(of: phase, initial: true) { if $1 == .background { dismiss() } }
     }
 
@@ -51,7 +55,7 @@ struct ServerCodeView: View {
                         // The space around it is part of the code: cameras need it to find the edges.
                         Image(code, scale: 1, label: Text("QR code that connects another phone to \(link.url)"))
                             .interpolation(.none).resizable().padding(28)
-                    } else {
+                    } else if hasFailed {
                         note("The QR code can't be made. The address or the token is too long.")
                     }
                 }
