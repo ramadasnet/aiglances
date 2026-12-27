@@ -1,6 +1,6 @@
 # Privacy Policy for AI Glances
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 AI Glances shows how much of your AI subscriptions you have used, in an app and in widgets for Android, iPhone and iPad. **The app doesn't collect information about you.** The app has no account, no ads, no analytics and no tracking. It sends nothing to us, with one exception that you choose: the [relay](#the-relay-optional), which only passes on encrypted figures that we can't read.
 
@@ -49,7 +49,7 @@ The legal basis is providing the service you asked for (Art. 6(1)(b) GDPR). Clou
 
 ## Permissions
 
-On Android, the app uses internet access and the network state to read your usage, and runs at startup so that widgets keep refreshing after a restart. On iPhone and iPad, it may ask for access to your local network to reach your companion server. The app doesn't access your location, contacts, photos, camera or microphone.
+On Android, the app uses internet access and the network state to read your usage, and runs at startup so that widgets keep refreshing after a restart. On iPhone and iPad, it may ask for access to your local network to reach your companion server. Before it shows the QR code that connects another phone to your server, it asks your device to confirm that it's you, with your fingerprint, face or passcode. The device only tells the app whether that worked. The app doesn't access your location, contacts, photos, camera or microphone.
 
 ## App stores
 

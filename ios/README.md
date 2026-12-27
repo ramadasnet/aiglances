@@ -20,7 +20,7 @@ It needs iOS or iPadOS 26. That version brought Liquid Glass and the current wid
 
 ## Your keys
 
-Keys and the server's token are in the Keychain, where only the app and its widgets can read them. They stay on this device: they aren't in backups that you restore on another one, and don't sync with iCloud. They are never logged, and sent only to their own provider or to your server. Your usage figures, without keys, are in a file that the app shares with its widgets.
+Keys and the server's token are in the Keychain, where only the app and its widgets can read them. They stay on this device: they aren't in backups that you restore on another one, and don't sync with iCloud. They are never logged, and sent only to their own provider or to your server. The QR code for another phone contains the server's token, so it shows only after Face ID, Touch ID or your passcode, and hides when you leave the app or record or mirror the screen. iOS doesn't let apps block a screenshot. Your usage figures, without keys, are in a file that the app shares with its widgets.
 
 A new installation deletes keys that an earlier one left in the Keychain.
 
