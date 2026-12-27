@@ -72,7 +72,11 @@ suspend fun unlock(context: Context): Boolean {
                 if (!continuation.isActive) return
                 when (errorCode) {
                     BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> continuation.resume(false)
-                    else -> continuation.resumeWithException(UnlockException(errString.toString()))
+                    else -> {
+                        val message = errString?.toString()?.takeIf { it.isNotBlank() }
+                            ?: context.getString(R.string.server_share_unlock)
+                        continuation.resumeWithException(UnlockException(message))
+                    }
                 }
             }
         }
