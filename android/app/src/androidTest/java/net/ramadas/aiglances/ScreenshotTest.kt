@@ -86,7 +86,8 @@ class ScreenshotTest {
             device.executeShellCommand("cmd uimode night " + if (night) "yes" else "no")
             val suffix = if (night) "-dark" else ""
             open(MainActivity.intent(app))
-            find(By.text("OpenCode Go"))
+            // The first provider: those further down may be below the visible part.
+            find(By.text("Capy"))
             save("settings$suffix")
             scrollTo("Privacy policy")
             find(By.text("Source code"))
