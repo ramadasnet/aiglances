@@ -280,7 +280,11 @@ class ScreenshotTest {
             share()
             find(By.textContains("Confirm that it's you"))
             assertEquals(false, device.hasObject(code))
-            device.pressBack()
+            // The first one may only close the keyboard.
+            repeat(3) {
+                SystemClock.sleep(1_000)
+                if (device.hasObject(By.textContains("Confirm that it's you"))) device.pressBack()
+            }
             find(By.text("Disconnect"))
             assertEquals(false, device.hasObject(code))
 
