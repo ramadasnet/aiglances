@@ -96,7 +96,7 @@ class ScreenshotTest {
             find(By.text("Replace key"))
             save("provider-connected$suffix")
             open(MainActivity.intent(app, ProviderId.CLAUDE))
-            find(By.textContains("Anthropic"))
+            find(By.text("Open the provider's page"))
             save("provider-unavailable$suffix")
             open(WidgetEditorActivity.create(app, WidgetKind.SQUARE))
             find(By.text("Limit to show"))
