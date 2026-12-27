@@ -154,6 +154,12 @@ actor UsageRepository {
         try store.update { if $0.server?.isDemo == true { $0.removeServer() } }
     }
 
+    /// What the server's own QR code contains. Nil without a real server, or when its token is gone.
+    func setupLink() throws -> SetupLink? {
+        guard let server = try store.read().server, !server.isDemo, let token = try credentials.get(server.keyName) else { return nil }
+        return SetupLink(url: server.url, token: token, isRelay: server.isRelay)
+    }
+
     private func askServer(force: Bool) async throws {
         guard let server = try store.read().server else { return }
         let time = now()

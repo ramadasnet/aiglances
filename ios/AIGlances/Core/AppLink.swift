@@ -8,7 +8,7 @@ enum AppLink: Equatable {
     init?(_ url: URL) {
         guard url.scheme == SetupLink.scheme else { return nil }
         switch url.host() {
-        case "server": self = .server(SetupLink(url.absoluteString))
+        case SetupLink.host: self = .server(SetupLink(url.absoluteString))
         case "provider":
             guard let id = ProviderId(rawValue: url.lastPathComponent) else { return nil }
             self = .provider(id)
@@ -22,6 +22,6 @@ enum AppLink: Equatable {
             return nil
         }
         let id = broken.provider
-        return URL(string: "\(SetupLink.scheme)://\(state.accounts[id]?.fromServer == true ? "server" : "provider/\(id.rawValue)")")
+        return URL(string: "\(SetupLink.scheme)://\(state.accounts[id]?.fromServer == true ? SetupLink.host : "provider/\(id.rawValue)")")
     }
 }

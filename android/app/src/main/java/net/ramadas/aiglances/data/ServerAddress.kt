@@ -4,15 +4,23 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
+import java.net.URLEncoder
 
 /**
  * What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`. The one of `npm run relay` ends with
  * `&mode=relay` and has the relay code as its token.
  */
 class SetupLink(val url: String, val token: String, val isRelay: Boolean) {
+    /** The link itself, written like the server does. It holds the token, so it must never be logged, saved or copied. */
+    fun toText(): String {
+        fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+        return "$SCHEME://$HOST?url=${encode(url)}&token=${encode(token)}" + if (isRelay) "&mode=$RELAY" else ""
+    }
+
     companion object {
         const val SCHEME = "aiglances"
         const val HOST = "server"
+        private const val RELAY = "relay"
 
         fun parse(text: String): SetupLink? {
             val link = text.trim().toUriOrNull()?.takeIf { it.scheme == SCHEME && it.host == HOST } ?: return null
@@ -24,7 +32,7 @@ class SetupLink(val url: String, val token: String, val isRelay: Boolean) {
                 token = values["token"]?.takeIf { it.isNotBlank() } ?: return null,
                 isRelay = when (values["mode"]) {
                     null -> false
-                    "relay" -> true
+                    RELAY -> true
                     // From a newer server: the token must not be sent in a way it isn't meant for.
                     else -> return null
                 },
@@ -55,6 +63,9 @@ fun serverUrl(typed: String): String? {
         url.rawUserInfo == null && url.rawQuery == null && url.rawFragment == null
     return if (isAddress && url.scheme.lowercase() in setOf("http", "https")) "${url.scheme.lowercase()}://${url.rawAuthority}${url.rawPath}" else null
 }
+
+/** Whether a server's full address only works in its own network. Plain HTTP is used nowhere else. */
+fun isLocal(url: String): Boolean = url.startsWith("http:") || url.toUriOrNull()?.host?.let(::isLocalName) == true
 
 /** Whether a host is clearly in a private network, without asking a name server. */
 private fun isLocalName(host: String): Boolean {

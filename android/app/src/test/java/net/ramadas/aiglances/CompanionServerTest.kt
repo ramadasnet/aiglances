@@ -25,6 +25,7 @@ import net.ramadas.aiglances.data.UsageReport
 import net.ramadas.aiglances.data.UsageWindow
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.data.isLocal
 import net.ramadas.aiglances.data.isPrivate
 import net.ramadas.aiglances.data.serverUrl
 import net.ramadas.aiglances.providers.CompanionServer
@@ -40,6 +41,7 @@ import java.time.Instant
 
 private const val MINUTE = 60_000L
 private const val URL = "http://192.168.1.20:8377"
+private const val ODD = "~a+b c&d=e%/?#é€😀*-._!'()\"\\"
 
 private fun millis(iso: String) = Instant.parse(iso).toEpochMilli()
 
@@ -176,6 +178,31 @@ class ServerAddressTest {
         assertEquals(Triple(URL, "abc_DEF-123", false), link?.let { Triple(it.url, it.token, it.isRelay) })
         listOf("aiglances://server", "aiglances://server?url=a", "aiglances://provider/ZAI?url=a&token=b", "https://server?url=a&token=b", "%", "aiglances://server?url=%zz&token=a")
             .forEach { assertNull(it, SetupLink.parse(it)) }
+    }
+
+    @Test
+    fun `a link reads back as it was written`() {
+        listOf(
+            SetupLink("http://192.168.1.20:8377", "abc_DEF-123", isRelay = false),
+            SetupLink("https://relay.example.com", "relay_AAECAwQFBgc", isRelay = true),
+            SetupLink("http://[fd00::5]:8377/a%20b", ODD, isRelay = false),
+            SetupLink("https://glances.example.com/x", "&mode=relay", isRelay = false),
+            SetupLink("https://glances.example.com/x", "%2B+%zz&token=other", isRelay = true),
+        ).forEach { link ->
+            assertEquals(Triple(link.url, link.token, link.isRelay), SetupLink.parse(link.toText())?.let { Triple(it.url, it.token, it.isRelay) })
+        }
+        // Made by setupLink in companion/src/network.ts.
+        assertEquals(
+            "aiglances://server?url=https%3A%2F%2Fglances.example.com%2Fa+b&token=%7Ea%2Bb+c%26d%3De%25%2F%3F%23%C3%A9%E2%82%AC%F0%9F%98%80*-._%21%27%28%29%22%5C&mode=relay",
+            SetupLink("https://glances.example.com/a b", ODD, isRelay = true).toText(),
+        )
+    }
+
+    @Test
+    fun `an address that only works at home is recognised`() {
+        listOf("http://192.168.1.20:8377", "http://nas.example.com:8377", "https://nas", "https://10.0.0.5", "https://server.local/x", "https://100.64.0.1")
+            .forEach { assertEquals(it, true, isLocal(it)) }
+        listOf("https://glances.example.com", "https://8.8.8.8", "https://relay.example.com").forEach { assertEquals(it, false, isLocal(it)) }
     }
 
     @Test

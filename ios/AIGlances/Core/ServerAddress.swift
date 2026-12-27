@@ -8,17 +8,35 @@ import Glibc
 
 /// What `npm run link` puts in its QR code: `aiglances://server?url=…&token=…`. The one of `npm run relay` ends with
 /// `&mode=relay` and has the relay code as its token.
-struct SetupLink: Equatable {
+struct SetupLink: Hashable {
     static let scheme = "aiglances"
+    static let host = "server"
+    private static let relay = "relay"
 
     var url: String
     var token: String
     var isRelay: Bool
 
+    /// The link itself, written like the server does. It holds the token, so it must never be logged, saved or copied.
+    var text: String {
+        // As in a web form: other characters than these are escaped, and a space is a "+".
+        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789*-._ ")
+        func encode(_ value: String) -> String {
+            (value.addingPercentEncoding(withAllowedCharacters: plain) ?? "").replacingOccurrences(of: " ", with: "+")
+        }
+        return "\(Self.scheme)://\(Self.host)?url=\(encode(url))&token=\(encode(token))" + (isRelay ? "&mode=\(Self.relay)" : "")
+    }
+
+    init(url: String, token: String, isRelay: Bool) {
+        self.url = url
+        self.token = token
+        self.isRelay = isRelay
+    }
+
     init?(_ text: String) {
         guard
             let link = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines), encodingInvalidCharacters: false),
-            link.scheme == Self.scheme, link.host == "server"
+            link.scheme == Self.scheme, link.host == Self.host
         else { return nil }
         func value(_ name: String) -> String? {
             // The server encodes a space as "+", like in a web form.
@@ -28,7 +46,7 @@ struct SetupLink: Equatable {
         guard let url = value("url"), let token = value("token") else { return nil }
         switch link.percentEncodedQueryItems?.first(where: { $0.name == "mode" }).map({ $0.value ?? "" }) {
         case nil: isRelay = false
-        case "relay": isRelay = true
+        case Self.relay: isRelay = true
         // From a newer server: the token must not be sent in a way it isn't meant for.
         default: return nil
         }
