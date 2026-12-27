@@ -40,6 +40,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AppState
@@ -55,6 +56,9 @@ import net.ramadas.aiglances.providers.Relay
 class ServerSetup(val link: SetupLink? = null)
 
 private const val GUIDE = "https://github.com/ramadasnet/aiglances/tree/master/companion#readme"
+
+/** How long the app may take to return from the phone's own unlock screen. */
+private const val BACK_MILLIS = 3_000L
 
 /** Connects the companion server, or shows the one that is connected. */
 @Composable
@@ -78,8 +82,10 @@ fun ServerSheet(app: App, setup: ServerSetup, state: AppState, onDismiss: () -> 
         scope.launch {
             try {
                 if (unlock(context)) {
-                    // Some phones ask for the PIN on a screen of their own, so being left only counts from here on.
-                    lifecycle.withStarted { making = coroutineContext.job }
+                    // Some phones ask for the PIN on a screen of their own. So being left only counts once the app is back,
+                    // which has to be right away: the code must not show up when it is opened again later.
+                    val job = coroutineContext.job
+                    withTimeoutOrNull(BACK_MILLIS) { lifecycle.withStarted { making = job } } ?: return@launch
                     code = withContext(Dispatchers.IO) { app.usage.setupLink()?.let { qrCode(it.toText()) } }
                     if (code == null) shareFailure = failed
                 }

@@ -188,6 +188,31 @@ class ServerCodeTest {
         }
     }
 
+    /** Some phones ask for the PIN on a screen of their own, which stops the app. */
+    @Test
+    fun `after the unlock the app has to be back right away`() {
+        keyguard.setIsDeviceSecure(true)
+        for (isLate in listOf(false, true)) {
+            ShadowCredentials.reads = 0
+            open(AppState(server = server)).use { scenario ->
+                compose.onNodeWithText("Share with another phone").performClick()
+                compose.waitUntil(5_000) { ShadowPrompt.asked != null }
+                scenario.moveToState(Lifecycle.State.CREATED)
+                answer { onAuthenticationSucceeded(null) }
+                if (isLate) compose.mainClock.advanceTimeBy(10_000)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                if (isLate) {
+                    compose.waitForIdle()
+                    compose.onNodeWithText("Share with another phone").assertExists()
+                    compose.onNode(code).assertDoesNotExist()
+                    assertEquals(0, ShadowCredentials.reads)
+                } else {
+                    compose.waitUntil(2_000) { compose.onAllNodes(code).fetchSemanticsNodes().isNotEmpty() }
+                }
+            }
+        }
+    }
+
     @Test
     fun `a code that can't be made is said`() {
         for (token in listOf(null, "x".repeat(3_000))) {
