@@ -130,13 +130,13 @@ struct ServerAddressTests {
             HttpResult(200, #"{"version":1,"generatedAt":"2026-12-23T12:00:00Z","providers":[]}"#)
         })
         #expect(try await repository.setupLink() == nil)
-        #expect(try await repository.connectServer(url, token: "secret") == nil)
-        #expect(try await repository.setupLink() == SetupLink(url: url, token: "secret", isRelay: false))
+        #expect(try await repository.connectServer(url, token: "made-up&token+%2B") == nil)
+        #expect(try await repository.setupLink() == SetupLink(url: url, token: "made-up&token+%2B", isRelay: false))
         // Not the demo, and not the server that waits behind it.
         #expect(try await repository.connectServer("demo", token: "") == nil)
         #expect(try await repository.setupLink() == nil)
         try await repository.leaveDemo()
-        #expect(try await repository.setupLink()?.token == "secret")
+        #expect(try await repository.setupLink()?.token == "made-up&token+%2B")
         credentials.keys.value = [:]
         #expect(try await repository.setupLink() == nil)
     }

@@ -37,7 +37,7 @@ struct AppModelTests {
         let repository = UsageRepository(store: try temporaryStore(), credentials: credentials, http: StubHttp { _, _, _ in
             HttpResult(200, #"{"version":1,"generatedAt":"2026-12-23T12:00:00Z","providers":[]}"#)
         })
-        #expect(try await repository.connectServer("https://glances.example.com", token: "made-up & token") == nil)
+        #expect(try await repository.connectServer("https://glances.example.com", token: "made-up&token+%2B") == nil)
         let model = AppModel { repository }
 
         // The token can't be read here, so a problem would show that the app tried.
