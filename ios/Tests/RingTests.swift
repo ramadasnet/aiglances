@@ -85,6 +85,8 @@ struct RingTests {
         #expect(spoken(.ok, balance) == "Claude, Balance, $12.40")
         #expect(spoken(.notConnected) == "Claude, Tap to connect")
         #expect(formats.shortValue(balance) == "$12")
+        #expect(formats.shortValue(Meter(window: .balance, amount: Amount(value: 124, currency: "USD"))) == "$124")
+        #expect(formats.shortValue(Meter(window: .balance, amount: Amount(value: 1240, currency: "USD"))) == "$1.2K")
         #expect(formats.shortValue(Meter(window: .balance, amount: Amount(value: 1240))) == "1.2K cr")
     }
 }

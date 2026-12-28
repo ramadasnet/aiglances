@@ -67,7 +67,12 @@ struct Formats: Sendable {
         guard let code = amount.currency else {
             return amount.value.formatted(.number.notation(.compactName).locale(locale)) + " cr"
         }
-        return amount.value.formatted(.currency(code: code).notation(.compactName).precision(.significantDigits(1...2)).locale(locale))
+        let style = FloatingPointFormatStyle<Double>.Currency(code: code, locale: locale).notation(.compactName)
+        return amount.value.formatted(
+            abs(amount.value) >= 10 && abs(amount.value) < 1000
+                ? style.precision(.fractionLength(0))
+                : style.precision(.significantDigits(1...2))
+        )
     }
 
     /// "Resets 14:30", with the day when it isn't today. Nil when unknown or already past.
