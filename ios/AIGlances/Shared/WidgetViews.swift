@@ -180,9 +180,11 @@ private struct BarView: View {
     private func limits(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
-                Spacer(minLength: 0)
-                StatusLine(item: item, palette: palette, formats: formats)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
+                    Spacer(minLength: 0)
+                    StatusLine(item: item, palette: palette, formats: formats)
+                }
                 RefreshButton(content: [item], palette: palette)
             }
             ForEach(Array(item.meters.prefix(count).sorted { $0.window < $1.window }.enumerated()), id: \.offset) { _, meter in
@@ -298,31 +300,36 @@ private struct CompactMeterLine: View {
             if let meter = item.main, let percent = meter.percent {
                 UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
                     .frame(minWidth: 44)
-                Text(formats.windowShort(meter.window))
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .foregroundStyle(palette.textSecondary.color)
-                    .frame(width: 26, alignment: .trailing)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(formats.windowShort(meter.window))
+                        .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .frame(width: 26, alignment: .trailing)
+                    detail
+                }
             } else {
                 Spacer(minLength: 0)
+                detail
             }
-            detail
-                .font(.caption2)
-                .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
-                .lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(formats.spoken(item, item.main))
     }
 
-    @ViewBuilder private var detail: some View {
-        if let detail = formats.compactValueOrStatus(item) {
-            Text(detail).invalidatableContent()
-        } else if let meter = item.main, config.showReset {
-            Text(formats.resetDuration(meter) ?? "")
-                .minimumScaleFactor(0.8)
-                .frame(width: 38, alignment: .trailing)
+    private var detail: some View {
+        Group {
+            if let detail = formats.compactValueOrStatus(item) {
+                Text(detail).invalidatableContent()
+            } else if let meter = item.main, config.showReset {
+                Text(formats.resetDuration(meter) ?? "")
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 38, alignment: .trailing)
+            }
         }
+        .font(.caption2)
+        .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+        .lineLimit(1)
     }
 }
 
@@ -338,7 +345,7 @@ private struct MeterLine: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if named {
                     ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle).layoutPriority(1)
                 } else {
@@ -390,6 +397,8 @@ private struct StatusLine: View {
 }
 
 private struct ProviderAvatar: View {
+    static let side: CGFloat = 22
+
     var info: ProviderInfo
     var palette: WidgetPalette
     var style: AvatarStyle
@@ -405,7 +414,7 @@ private struct ProviderAvatar: View {
             }
         }
         .foregroundStyle(colors.tint.color)
-        .frame(width: 22, height: 22)
+        .frame(width: Self.side, height: Self.side)
         .background(colors.background.color, in: .circle)
         .accessibilityHidden(true)
     }
@@ -420,10 +429,11 @@ private struct ProviderName: View {
         let info = ProviderInfo[item.provider]
         // Give the full name priority on narrow widgets.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                ProviderAvatar(info: info, palette: palette, style: avatarStyle)
-                name(info)
-            }
+            // As an overlay the avatar has no say in the baseline, which the texts beside the name are aligned to.
+            name(info)
+                .padding(.leading, ProviderAvatar.side + 6)
+                .frame(minHeight: ProviderAvatar.side)
+                .overlay(alignment: .leading) { ProviderAvatar(info: info, palette: palette, style: avatarStyle) }
             name(info)
             name(info).minimumScaleFactor(0.7)
         }

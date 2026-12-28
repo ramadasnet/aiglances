@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
+import android.graphics.Rect
 import android.os.Parcelable
 import android.util.SizeF
 import android.util.SparseArray
@@ -315,7 +316,11 @@ class WidgetRestoreTest {
 
                 /** From where the row starts, so that it reads the same in both directions. */
                 fun places(id: Int) = (0 until rows.childCount).map { rows.getChildAt(it) }
-                    .map { row -> row.findViewById<View>(id).let { if (rtl) row.width - it.right to row.width - it.left else it.left to it.right } }
+                    .map { row ->
+                        val view = row.findViewById<View>(id)
+                        val place = Rect(0, 0, view.width, view.height).also { (row as ViewGroup).offsetDescendantRectToMyCoords(view, it) }
+                        if (rtl) row.width - place.right to row.width - place.left else place.left to place.right
+                    }
                     .distinct().single()
                 fun texts(id: Int) = (0 until rows.childCount).map { rows.getChildAt(it).findViewById<TextView>(id) }
 
