@@ -61,7 +61,7 @@ cd ios
 swift test
 ```
 
-In Xcode the `AIGlances` scheme runs these too, and tests the Keychain, the App Group and the rules for plain HTTP inside the app.
+In Xcode the `AIGlances` scheme runs these too, tests the Keychain, the App Group and the rules for plain HTTP inside the app, and runs the lifecycle UI tests (`LifecycleTests`) in the simulator.
 
 To test against a real companion server, start one with `npm start -- --demo` and set `AIGLANCES_TEST_URL` and `AIGLANCES_TEST_TOKEN` for `swift test`.
 

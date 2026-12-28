@@ -122,14 +122,26 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: AIGlances
+  AIGlancesLifecycleTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [LifecycleTests]
+    dependencies:
+      - target: AIGlances
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.ramadas.aiglances.lifecycletests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: AIGlances
 schemes:
   AIGlances:
     build:
       targets:
         AIGlances: all
         AIGlancesTests: [test]
+        AIGlancesLifecycleTests: [test]
     test:
-      targets: [AIGlancesTests]
+      targets: [AIGlancesTests, AIGlancesLifecycleTests]
   # Opens the demo, places every widget and saves screenshots; see README.md.
   AIGlancesScreenshots:
     build:

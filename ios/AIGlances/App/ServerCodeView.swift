@@ -79,6 +79,9 @@ func qrCode(_ text: String) -> CGImage? {
 enum DeviceOwner {
     /// Asks for Face ID, Touch ID or the passcode. False when the user cancels. A device without a passcode has nothing to ask for.
     static func confirm() async throws -> Bool {
+        #if DEBUG
+        if DemoMode.isOn { return true }
+        #endif
         let context = LAContext()
         var error: NSError?
         if !context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error), error?.code == LAError.passcodeNotSet.rawValue { return true }
