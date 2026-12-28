@@ -46,7 +46,7 @@ struct SettingsView: View {
                 }
             }
         }
-        .sheet(item: $model.sheet) { sheet in
+        .sheet(item: $model.presentedSheet) { sheet in
             switch sheet {
             case .server(let link): ServerView(link: link)
             case .provider(let id): ProviderView(info: ProviderInfo[id])
