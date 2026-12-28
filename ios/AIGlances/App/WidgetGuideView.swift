@@ -50,6 +50,8 @@ struct WidgetGuideView: View {
         let content = widgetContent(usesSamples ? .sample(now) : model.state, config, lowPower: false, now: now)
         return WidgetContentView(config: config, content: content, palette: palette, formats: Formats(now: now))
             .padding(16)
+            // The rings fill the height they get, and a list row offers none.
+            .frame(height: config.showsRings ? size.height : nil)
             .frame(maxWidth: size.width, maxHeight: size.height)
             .background { WidgetBackgroundView(config: config, palette: palette) }
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
