@@ -244,7 +244,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
 
     // Rings always show the shortest and the longest limit, and have no room for reset times.
     static var parameterSummary: some ParameterSummary {
-        When(\.$listStyle, .equalTo, .rings) {
+        When(\ListIntent.$listStyle, .equalTo, ListStyle.rings) {
             Summary {
                 \.$providers
                 \.$listStyle
