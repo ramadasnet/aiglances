@@ -1,6 +1,7 @@
 import CoreImage
 import Foundation
 import LocalAuthentication
+import Observation
 import Testing
 @testable import AIGlances
 
@@ -60,5 +61,43 @@ struct AppModelTests {
         let found = detector?.features(in: code.composited(over: canvas)).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
         #expect(found == [link.text])
         #expect(SetupLink(found?.first ?? "") == link)
+    }
+
+    /// Like a tap on a widget while the app isn't running: iOS hands over the link before the app has read its state.
+    @Test func aLinkThatStartsTheAppWaitsForTheState() async throws {
+        let repository = UsageRepository(store: try temporaryStore(), credentials: MemoryCredentials(), http: StubHttp { _, _, _ in
+            throw URLError(.notConnectedToInternet)
+        })
+        // The app reads its state from here. The provider was just read, so nothing is refreshed.
+        let before = try AppGroup.store.read()
+        defer { _ = try? AppGroup.store.update { $0 = before } }
+        try AppGroup.store.update {
+            let account = Account(connectedAt: .now, monthlyAllowance: 1500)
+            $0 = AppState(accounts: [.copilot: account], usage: [.copilot: UsageRecord(attemptedAt: .now)])
+        }
+
+        let setup = SetupLink(url: "https://glances.example.com", token: "made-up", isRelay: false)
+        let links: [(String, AppModel.Sheet)] = [("aiglances://provider/copilot", .provider(.copilot)), (setup.text, .server(setup))]
+        for (link, sheet) in links {
+            let model = AppModel { repository }
+            let allowanceWhenPresented = Box<Int?>(nil)
+            withObservationTracking {
+                #expect(model.presentedSheet == nil)
+            } onChange: {
+                allowanceWhenPresented.value = MainActor.assumeIsolated { model.state.accounts[.copilot]?.monthlyAllowance }
+            }
+            model.open(try #require(URL(string: link)))
+            #expect(model.presentedSheet == nil)
+
+            await model.activate()
+            #expect(model.presentedSheet == sheet)
+            #expect(allowanceWhenPresented.value == 1500)
+
+            // From now on a link switches the sheet at once, and closing it is final.
+            model.open(try #require(URL(string: "aiglances://provider/devin")))
+            #expect(model.presentedSheet == .provider(.devin))
+            model.presentedSheet = nil
+            #expect(model.sheet == nil)
+        }
     }
 }
