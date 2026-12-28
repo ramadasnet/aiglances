@@ -146,6 +146,33 @@ class ScreenshotTest {
         save("settings-with-widgets")
     }
 
+    /** The ring style, chosen in the editor and placed. A tap on a logo opens its provider. */
+    @Test
+    fun ringsOnHomeScreen() {
+        wallpaper(dark = false)
+        val before = app.updater.placed().keys
+        open(WidgetEditorActivity.create(app, WidgetKind.LIST))
+        scrollTo("Rings").click()
+        find(By.textStartsWith("The inner ring"))
+        save("editor-rings")
+        find(By.text("Add")).click()
+        find(By.text(Pattern.compile("add to home screen|add automatically", Pattern.CASE_INSENSITIVE))).click()
+        waitUntil("The rings were not placed") { app.updater.placed().size > before.size }
+        val id = (app.updater.placed().keys - before).single()
+        waitUntil("The widget lost its style") { state.widgets[id]?.listStyle == ListStyle.RINGS }
+        val logo = By.descStartsWith("OpenCode Go, 5-hour").hasDescendant(By.res(app.packageName, "ring"))
+        for (dark in listOf(false, true)) {
+            wallpaper(dark)
+            device.executeShellCommand("cmd uimode night " + if (dark) "yes" else "no")
+            firstPage()
+            repeat(PAGES) { if (!device.hasObject(logo)) nextPage() }
+            find(logo)
+            save("home-rings" + if (dark) "-dark" else "")
+        }
+        find(logo).click()
+        find(By.text("Replace key"))
+    }
+
     /** Bars are put in order by dragging a handle or with a screen reader's actions, and the placed widget keeps that order. */
     @Test
     fun providerOrder() {
@@ -402,6 +429,7 @@ class ScreenshotTest {
             square to SizeF(100f, 100f), square.copy(providers = listOf(ProviderId.ZAI)) to SizeF(170f, 180f),
             antigravity to SizeF(330f, 72f), antigravity to SizeF(200f, 72f), antigravity to SizeF(330f, 110f), antigravity to SizeF(330f, 190f),
             list to SizeF(330f, 200f), list.copy(listStyle = ListStyle.COMPACT) to SizeF(330f, 300f),
+            list.copy(listStyle = ListStyle.RINGS) to SizeF(330f, 72f), list.copy(listStyle = ListStyle.RINGS) to SizeF(330f, 200f),
         )
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
@@ -507,6 +535,6 @@ class ScreenshotTest {
 
     private companion object {
         /** The default page and enough for the widgets of all tests. */
-        const val PAGES = 5
+        const val PAGES = 6
     }
 }

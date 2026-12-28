@@ -225,7 +225,11 @@ private fun Settings(
         } else if (config.kind == WidgetKind.LIST) {
             Setting(R.string.setting_style) {
                 Segments(
-                    listOf(ListStyle.DEFAULT to R.string.style_default, ListStyle.COMPACT to R.string.style_compact),
+                    listOf(
+                        ListStyle.DEFAULT to R.string.style_default,
+                        ListStyle.COMPACT to R.string.style_compact,
+                        ListStyle.RINGS to R.string.style_rings,
+                    ),
                     config.listStyle,
                 ) { onChange(config.copy(listStyle = it)) }
             }
@@ -251,7 +255,8 @@ private fun Settings(
         BackgroundSetting(config, onChange)
         TransparencySetting(config, onChange)
         IntervalSetting(config, onChange)
-        ResetSetting(config, onChange)
+        // Rings have no room for it: the provider's details have the reset times.
+        if (!config.showsRings) ResetSetting(config, onChange)
     }
 }
 
@@ -338,9 +343,19 @@ private fun AddChips(options: List<Pair<ProviderId, String>>, onAdd: (ProviderId
     }
 }
 
-/** Only offers limits that the chosen providers report. Nothing to choose when there is just one. */
+/** Only offers limits that the chosen providers report. Nothing to choose when there is just one, or for rings. */
 @Composable
 private fun LimitSetting(state: AppState, config: WidgetConfig, onChange: (WidgetConfig) -> Unit) {
+    if (config.showsRings) {
+        Setting(R.string.setting_limit) {
+            Text(
+                stringResource(R.string.limit_rings),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val context = LocalContext.current
     val reported = config.providers.flatMap { state.usage[it]?.report?.meters.orEmpty() }
         .filterNot { it.toolsOnly || it.window == UsageWindow.BALANCE }

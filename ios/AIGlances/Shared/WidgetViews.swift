@@ -180,9 +180,11 @@ private struct BarView: View {
     private func limits(_ count: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
-                Spacer(minLength: 0)
-                StatusLine(item: item, palette: palette, formats: formats)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
+                    Spacer(minLength: 0)
+                    StatusLine(item: item, palette: palette, formats: formats)
+                }
                 RefreshButton(content: [item], palette: palette)
             }
             ForEach(Array(item.meters.prefix(count).sorted { $0.window < $1.window }.enumerated()), id: \.offset) { _, meter in
@@ -238,9 +240,56 @@ private struct ListView: View {
     var formats: Formats
     var linksProviders: Bool
 
+    /// A line of a ring's label, which grows with the text size.
+    @ScaledMetric(relativeTo: .caption2) private var labelHeight = 15.0
+
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            ForEach(Array((1...content.count).reversed()), id: \.self) { rows($0) }
+        if config.showsRings {
+            rings
+        } else {
+            ViewThatFits(in: .vertical) {
+                ForEach(Array((1...content.count).reversed()), id: \.self) { rows($0) }
+            }
+        }
+    }
+
+    private var rings: some View {
+        GeometryReader { space in
+            let footerHeight = 18.0
+            let grid = RingGrid.fitting(content.count, width: space.size.width, height: space.size.height - footerHeight, labelHeight: labelHeight)
+            VStack(spacing: 0) {
+                ForEach(0..<grid.rows, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        // A last row with fewer keeps to the columns above it.
+                        ForEach(0..<grid.columns, id: \.self) { column in
+                            let index = row * grid.columns + column
+                            Group {
+                                if index < content.count { linked(content[index]) { ring(content[index], grid) } } else { Color.clear }
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                }
+                // No ring has room for words. When none is up to date, the footer says why.
+                let dated = content.filter { !$0.meters.isEmpty }
+                let oldest = (dated.isEmpty ? content : dated).min { ($0.fetchedAt ?? .distantPast) < ($1.fetchedAt ?? .distantPast) }
+                footerLine(hidden: content.count - grid.capacity, status: oldest.flatMap(formats.status), font: .caption2)
+                    .frame(height: footerHeight)
+            }
+        }
+    }
+
+    private func ring(_ item: ProviderContent, _ grid: RingGrid) -> some View {
+        RingView(config: config, item: item, diameter: grid.diameter, hasLabel: grid.hasLabels, palette: palette, formats: formats)
+            // The whole cell can be tapped.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private func linked(_ item: ProviderContent, @ViewBuilder label: () -> some View) -> some View {
+        if linksProviders, let url = AppLink.provider(item.provider) {
+            Link(destination: url) { label().contentShape(Rectangle()) }.buttonStyle(.plain)
+        } else {
+            label()
         }
     }
 
@@ -249,24 +298,12 @@ private struct ListView: View {
         return VStack(alignment: .leading, spacing: compact ? 0 : 8) {
             VStack(alignment: .leading, spacing: compact ? 4 : 8) {
                 ForEach(content.prefix(count), id: \.provider) { item in
-                    if linksProviders, let url = AppLink.provider(item.provider) {
-                        Link(destination: url) { row(item, compact: compact).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
-                    } else {
-                        row(item, compact: compact)
-                    }
+                    linked(item) { row(item, compact: compact) }
                 }
             }
             Spacer(minLength: 0)
-            HStack {
-                Text(footer(hidden: content.count - count))
-                    .font(compact ? .system(size: 10) : .caption2)
-                    .lineLimit(1)
-                    .foregroundStyle(palette.textSecondary.color)
-                Spacer(minLength: 0)
-                RefreshButton(content: content, palette: palette)
-            }
-            .padding(.top, compact ? 4 : 0)
+            footerLine(hidden: content.count - count, font: compact ? .system(size: 10) : .caption2)
+                .padding(.top, compact ? 4 : 0)
         }
     }
 
@@ -278,11 +315,127 @@ private struct ListView: View {
         }
     }
 
-    private func footer(hidden: Int) -> String {
+    private func footerLine(hidden: Int, status: String? = nil, font: Font) -> some View {
+        HStack {
+            Text(footer(hidden: hidden, status: status)).font(font).lineLimit(1).foregroundStyle(palette.textSecondary.color)
+            Spacer(minLength: 0)
+            RefreshButton(content: content, palette: palette)
+        }
+    }
+
+    private func footer(hidden: Int, status: String?) -> String {
         // The oldest reading, so that the time holds for every row.
-        let updated = content.filter { $0.status == .ok }.compactMap(\.fetchedAt).min().map(formats.updated)
+        let updated = content.filter { $0.status == .ok }.compactMap(\.fetchedAt).min().map(formats.updated) ?? status
         let demo = !content.contains(where: \.isDemo) ? nil : content.allSatisfy(\.isDemo) ? Formats.demo : "Partly demo"
         return [demo, updated, hidden > 0 ? "\(hidden) more" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// One provider: its logo in an inner ring for its shortest limit and an outer one for its longest.
+private struct RingView: View {
+    /// Shares of the outer ring's diameter.
+    private static let stroke = 0.09
+    private static let gap = 0.045
+    private static let mark = 0.3
+
+    var config: WidgetConfig
+    var item: ProviderContent
+    var diameter: Double
+    var hasLabel: Bool
+    var palette: WidgetPalette
+    var formats: Formats
+
+    var body: some View {
+        let rings = item.rings
+        VStack(spacing: 2) {
+            // An amount has no limit, so it gets no ring: an empty one would say that nothing was used.
+            if rings.isEmpty, let amount = item.main {
+                VStack(spacing: 2) {
+                    logo.overlay(alignment: .bottomTrailing) { sign.offset(x: diameter * 0.12, y: diameter * 0.04) }
+                    if !hasLabel { value(amount).font(.system(size: diameter * 0.24, weight: .medium)) }
+                }
+                .frame(width: diameter, height: diameter)
+                if hasLabel { value(amount).font(.caption2.weight(.medium)) }
+            } else {
+                ZStack {
+                    ZStack {
+                        if rings.count == 2 {
+                            ring(rings[1], isInner: false)
+                            ring(rings[0], isInner: true)
+                        } else {
+                            ring(rings.first, isInner: false)
+                        }
+                        // A gap around the sign. Cut out, because Clear and Tinted widgets have no background color to paint it with.
+                        if signName != nil {
+                            Circle().frame(width: diameter * (Self.mark + Self.stroke * 0.8), height: diameter * (Self.mark + Self.stroke * 0.8))
+                                .position(x: diameter * (1 - Self.mark / 2), y: diameter * (1 - Self.mark / 2))
+                                .blendMode(.destinationOut)
+                        }
+                    }
+                    .compositingGroup()
+                    logo
+                    sign.position(x: diameter * (1 - Self.mark / 2), y: diameter * (1 - Self.mark / 2))
+                }
+                .frame(width: diameter, height: diameter)
+                // The rings run clockwise in every language.
+                .environment(\.layoutDirection, .leftToRight)
+                if hasLabel {
+                    Text(rings.max { ($0.percent ?? 0) < ($1.percent ?? 0) }.map(formats.value) ?? " ")
+                        .font(.caption2.weight(.medium)).lineLimit(1).foregroundStyle(palette.text.color).invalidatableContent()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(formats.spokenRings(item))
+    }
+
+    @ViewBuilder private func ring(_ meter: Meter?, isInner: Bool) -> some View {
+        let width = diameter * Self.stroke
+        let circle = (isInner ? diameter * (1 - 2 * (Self.stroke + Self.gap)) : diameter) - width
+        let percent = meter?.percent ?? 0
+        let share = ringShare(percent, thickness: width / circle)
+        // The round ends are part of the length: without that 97% would look full.
+        let end = width / circle / 2 / .pi
+        Circle().stroke(palette.track.color, lineWidth: width).frame(width: circle, height: circle)
+        if share > 0 {
+            Circle()
+                .trim(from: share >= 1 ? 0 : end, to: share >= 1 ? 1 : max(share - end, end + 0.0005))
+                .stroke(palette.barColor(percent, provider: item.provider).color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .frame(width: circle, height: circle)
+                .widgetAccentable()
+        }
+    }
+
+    /// Without its disc, which would look like one more ring, unless its color needs one.
+    private var logo: some View {
+        let onDisc = config.avatarStyle == .logo && config.logoColorMode == .colored
+        return ProviderAvatar(
+            info: ProviderInfo[item.provider], palette: palette, style: config.avatarStyle, size: diameter * 0.46,
+            logoShare: onDisc ? 0.68 : 0.82, hasDisc: onDisc
+        )
+    }
+
+    private func value(_ meter: Meter) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(formats.value(meter))
+            Text(formats.shortValue(meter))
+            Text(verbatim: " ")
+        }
+        .lineLimit(1).foregroundStyle(palette.text.color).invalidatableContent()
+    }
+
+    private var signName: String? {
+        if item.needsAttention { return "exclamationmark.circle.fill" }
+        return item.status == .stale || item.status == .offline ? "clock.fill" : nil
+    }
+
+    @ViewBuilder private var sign: some View {
+        if let signName {
+            Image(systemName: signName).resizable().scaledToFit()
+                .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+                .frame(width: diameter * Self.mark, height: diameter * Self.mark)
+        }
     }
 }
 
@@ -298,31 +451,36 @@ private struct CompactMeterLine: View {
             if let meter = item.main, let percent = meter.percent {
                 UsageBar(percent: percent, palette: palette, height: 6, color: palette.barColor(percent, provider: item.provider))
                     .frame(minWidth: 44)
-                Text(formats.windowShort(meter.window))
-                    .font(.system(size: 11, weight: .medium))
-                    .lineLimit(1)
-                    .foregroundStyle(palette.textSecondary.color)
-                    .frame(width: 26, alignment: .trailing)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(formats.windowShort(meter.window))
+                        .font(.system(size: 11, weight: .medium))
+                        .lineLimit(1)
+                        .foregroundStyle(palette.textSecondary.color)
+                        .frame(width: 26, alignment: .trailing)
+                    detail
+                }
             } else {
                 Spacer(minLength: 0)
+                detail
             }
-            detail
-                .font(.caption2)
-                .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
-                .lineLimit(1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(formats.spoken(item, item.main))
     }
 
-    @ViewBuilder private var detail: some View {
-        if let detail = formats.compactValueOrStatus(item) {
-            Text(detail).invalidatableContent()
-        } else if let meter = item.main, config.showReset {
-            Text(formats.resetDuration(meter) ?? "")
-                .minimumScaleFactor(0.8)
-                .frame(width: 38, alignment: .trailing)
+    private var detail: some View {
+        Group {
+            if let detail = formats.compactValueOrStatus(item) {
+                Text(detail).invalidatableContent()
+            } else if let meter = item.main, config.showReset {
+                Text(formats.resetDuration(meter) ?? "")
+                    .minimumScaleFactor(0.8)
+                    .frame(width: 38, alignment: .trailing)
+            }
         }
+        .font(.caption2)
+        .foregroundStyle((item.needsAttention ? palette.high : palette.textSecondary).color)
+        .lineLimit(1)
     }
 }
 
@@ -338,7 +496,7 @@ private struct MeterLine: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if named {
                     ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle).layoutPriority(1)
                 } else {
@@ -390,23 +548,28 @@ private struct StatusLine: View {
 }
 
 private struct ProviderAvatar: View {
+    static let side: CGFloat = 22
+
     var info: ProviderInfo
     var palette: WidgetPalette
     var style: AvatarStyle
+    var size = Self.side
+    var logoShare: CGFloat = 15 / 22
+    var hasDisc = true
 
     var body: some View {
         let logo = info.avatarLogo(style)
         let colors = logo == nil ? (tint: palette.onTrack, background: palette.track) : palette.logoColors(info)
         Group {
             if let logo {
-                Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: 15, height: 15)
+                Image(logo).renderingMode(.template).resizable().scaledToFit().frame(width: size * logoShare, height: size * logoShare)
             } else {
-                Text(info.monogram).font(.system(size: 10, weight: .bold))
+                Text(info.monogram).font(.system(size: size * 10 / 22, weight: .bold))
             }
         }
         .foregroundStyle(colors.tint.color)
-        .frame(width: 22, height: 22)
-        .background(colors.background.color, in: .circle)
+        .frame(width: size, height: size)
+        .background(hasDisc ? colors.background.color : .clear, in: .circle)
         .accessibilityHidden(true)
     }
 }
@@ -420,10 +583,11 @@ private struct ProviderName: View {
         let info = ProviderInfo[item.provider]
         // Give the full name priority on narrow widgets.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                ProviderAvatar(info: info, palette: palette, style: avatarStyle)
-                name(info)
-            }
+            // As an overlay the avatar has no say in the baseline, which the texts beside the name are aligned to.
+            name(info)
+                .padding(.leading, ProviderAvatar.side + 6)
+                .frame(minHeight: ProviderAvatar.side)
+                .overlay(alignment: .leading) { ProviderAvatar(info: info, palette: palette, style: avatarStyle) }
             name(info)
             name(info).minimumScaleFactor(0.7)
         }

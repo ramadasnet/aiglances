@@ -47,12 +47,13 @@
     <string name="choose_provider">Choose a provider</string>
     <string name="choose_providers">Choose your providers</string>
     <string name="more_providers">%1$d more</string>
+    <string name="more_short">+%1$d</string>
     <string name="widget_square">Square</string>
     <string name="widget_bar">Bar</string>
     <string name="widget_list">List</string>
     <string name="widget_square_description">One provider as a number or a pie</string>
     <string name="widget_bar_description">One provider as a bar</string>
-    <string name="widget_list_description">Several providers as bars</string>
+    <string name="widget_list_description">Several providers as bars or rings</string>
 
     <!-- Main screen -->
     <string name="section_widgets">Widgets</string>
@@ -199,11 +200,13 @@
     <string name="remove_named">Remove %1$s</string>
     <string name="setting_limit">Limit to show</string>
     <string name="limit_auto">Closest to running out</string>
+    <string name="limit_rings">The inner ring is the limit with the shortest range, usually 5-hour. The outer ring is the one with the longest, usually weekly or monthly. Tap a provider in the widget for its reset times.</string>
     <string name="setting_style">Style</string>
     <string name="style_number">Number</string>
     <string name="style_pie">Pie</string>
     <string name="style_default">Default</string>
     <string name="style_compact">Compact</string>
+    <string name="style_rings">Rings</string>
     <string name="setting_bar_color">Bar color</string>
     <string name="bar_color_usage">Usage</string>
     <string name="bar_color_provider">Provider</string>

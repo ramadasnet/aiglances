@@ -6,7 +6,10 @@ This page describes the Android app. The iOS app does the same; [its README](ios
 
 - **Square:** one provider, as a number or a pie.
 - **Bar:** one provider as a bar. Make it taller to see all of its limits.
-- **List:** several providers, one bar each, in the order you choose. On Android, drag them when editing the widget. Default shows the provider name and usage above the bar. Compact puts the provider logo, bar, limit and time to reset on one line.
+- **List:** several providers in the order you choose. On Android, drag them when editing the widget. It has three styles:
+  - **Default** shows the provider name and usage above a bar.
+  - **Compact** puts the provider logo, bar, limit and time to reset on one line.
+  - **Rings** puts the logos side by side, each in two rings. The inner ring is the limit with the shortest range (usually 5-hour), the outer ring the one with the longest (usually weekly or monthly). A provider with one range gets one ring, and a balance is shown as an amount. When there are several limits for one range, the one for the whole plan counts, or else the one closest to running out. The number below a logo is the fuller of its two limits. An exclamation mark means that the provider needs your attention, and a clock that its figures are old. Tap a logo for the details and reset times.
 
 Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect your providers and add or edit widgets.
 

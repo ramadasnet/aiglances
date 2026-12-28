@@ -50,6 +50,8 @@ struct WidgetGuideView: View {
         let content = widgetContent(usesSamples ? .sample(now) : model.state, config, lowPower: false, now: now)
         return WidgetContentView(config: config, content: content, palette: palette, formats: Formats(now: now))
             .padding(16)
+            // The rings fill the height they get, and a list row offers none.
+            .frame(height: config.showsRings ? size.height : nil)
             .frame(maxWidth: size.width, maxHeight: size.height)
             .background { WidgetBackgroundView(config: config, palette: palette) }
             .clipShape(.rect(cornerRadius: 24, style: .continuous))
@@ -83,9 +85,9 @@ struct WidgetGuideView: View {
         Section("Settings") {
             let shown = config.shownProviders(model.state).map { ProviderInfo[$0].name }
             LabeledContent(kind == .list ? "Providers" : "Provider", value: shown.isEmpty ? "None connected" : shown.formatted(.list(type: .and)))
-            LabeledContent("Limit", value: config.window.map(Formats().window) ?? (config.allLimits ? "All that fit" : "Closest to running out"))
+            LabeledContent("Limit", value: config.showsRings ? "Shortest and longest" : config.window.map(Formats().window) ?? (config.allLimits ? "All that fit" : "Closest to running out"))
             if kind == .square { LabeledContent("Style", value: config.style == .pie ? "Pie" : "Number") }
-            if kind == .list { LabeledContent("Style", value: config.listStyle == .compact ? "Compact" : "Default") }
+            if kind == .list { LabeledContent("Style", value: listStyle) }
             LabeledContent("Bar color", value: config.barColorMode == .usage ? "Usage" : "Provider")
             LabeledContent("Theme", value: config.theme.name)
             LabeledContent("Border", value: border)
@@ -96,7 +98,15 @@ struct WidgetGuideView: View {
             LabeledContent("Background", value: background)
             LabeledContent("Transparency", value: Formats().percent(Double(config.effectiveTransparency)))
             LabeledContent("Refresh every", value: Formats.interval(config.intervalMinutes))
-            LabeledContent("Reset time", value: config.showReset ? "Shown" : "Hidden")
+            if !config.showsRings { LabeledContent("Reset time", value: config.showReset ? "Shown" : "Hidden") }
+        }
+    }
+
+    private var listStyle: String {
+        switch config.listStyle {
+        case .standard: "Default"
+        case .compact: "Compact"
+        case .rings: "Rings"
         }
     }
 

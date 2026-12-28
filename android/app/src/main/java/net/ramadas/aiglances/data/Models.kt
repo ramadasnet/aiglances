@@ -111,7 +111,13 @@ enum class WidgetTheme(val defaultTransparency: Int) { MATERIAL(0), GLASS(30) }
 enum class SquareStyle { NUMBER, PIE }
 
 @Serializable
-enum class ListStyle { DEFAULT, COMPACT }
+enum class ListStyle {
+    DEFAULT,
+    COMPACT,
+
+    /** Logos side by side, each in rings for its shortest and its longest limit. */
+    RINGS,
+}
 
 @Serializable
 enum class BarColorMode { USAGE, PROVIDER }
@@ -147,6 +153,8 @@ data class WidgetConfig(
     val avatarStyle: AvatarStyle = AvatarStyle.LOGO,
     val logoColorMode: LogoColorMode = LogoColorMode.MONOCHROME,
 ) {
+    val showsRings: Boolean get() = kind == WidgetKind.LIST && listStyle == ListStyle.RINGS
+
     val effectiveTransparency: Int get() = transparency ?: theme.defaultTransparency
 
     /** Adds [id] at the end, or takes it out. The others keep their order. */

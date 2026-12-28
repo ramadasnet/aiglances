@@ -90,7 +90,9 @@ extension SquareStyle: AppEnum {
 
 extension ListStyle: AppEnum {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
-    static let caseDisplayRepresentations: [ListStyle: DisplayRepresentation] = [.standard: "Default", .compact: "Compact"]
+    static let caseDisplayRepresentations: [ListStyle: DisplayRepresentation] = [
+        .standard: "Default", .compact: "Compact", .rings: "Rings",
+    ]
 }
 
 extension BarColorMode: AppEnum {
@@ -213,7 +215,7 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
 struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     static let kind = WidgetKind.list
     static let title: LocalizedStringResource = "List"
-    static let description = IntentDescription("Several providers, one bar each")
+    static let description = IntentDescription("Several providers as bars or rings")
 
     @Parameter(title: "Providers", description: "Without any, the widget shows all connected providers.")
     var providers: [ProviderEntity]?
@@ -239,6 +241,39 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var interval: IntervalChoice
     @Parameter(title: "Show Reset Time", default: true)
     var showReset: Bool
+
+    // Rings always show the shortest and the longest limit, and have no room for reset times.
+    static var parameterSummary: some ParameterSummary {
+        When(\ListIntent.$listStyle, .equalTo, ListStyle.rings) {
+            Summary {
+                \.$providers
+                \.$listStyle
+                \.$barColorMode
+                \.$theme
+                \.$borderStyle
+                \.$avatarStyle
+                \.$logoColorMode
+                \.$background
+                \.$transparency
+                \.$interval
+            }
+        } otherwise: {
+            Summary {
+                \.$providers
+                \.$limit
+                \.$listStyle
+                \.$barColorMode
+                \.$theme
+                \.$borderStyle
+                \.$avatarStyle
+                \.$logoColorMode
+                \.$background
+                \.$transparency
+                \.$interval
+                \.$showReset
+            }
+        }
+    }
 
     var config: WidgetConfig {
         WidgetConfig(

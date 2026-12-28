@@ -1,12 +1,15 @@
 package net.ramadas.aiglances.ui
 
 import android.content.Context
+import android.icu.number.Notation
+import android.icu.number.NumberFormatter
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.Amount
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.UsageWindow
+import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.widget.ProviderContent
 import net.ramadas.aiglances.widget.Status
 import java.text.NumberFormat
@@ -81,6 +84,23 @@ class Formats(private val context: Context, private val now: Long = System.curre
         if (abs(amount.value) >= 1000) format.maximumFractionDigits = 0
         return format.format(amount.value)
     }
+
+    /** "$12", "$1.2K" or "1.2K cr", where an amount has to be short. */
+    fun shortValue(meter: Meter): String {
+        val amount = meter.amount ?: return value(meter)
+        val format = NumberFormatter.withLocale(Locale.getDefault()).notation(Notation.compactShort())
+        val currency = amount.currency?.let { runCatching { android.icu.util.Currency.getInstance(it) }.getOrNull() }
+        if (currency != null) return format.unit(currency).unitWidth(NumberFormatter.UnitWidth.NARROW).format(amount.value).toString()
+        val number = format.format(amount.value).toString()
+        return if (amount.currency == null) context.getString(R.string.credits, number) else number
+    }
+
+    /** What a screen reader says for a logo in its rings: both limits with their reset times, or the amount. */
+    fun spokenRings(content: ProviderContent): String = (
+        listOfNotNull(Providers[content.provider].name, if (content.isDemo) context.getString(R.string.demo) else null) +
+            content.rings.ifEmpty { listOfNotNull(content.main) }.flatMap { listOfNotNull(label(it), value(it), reset(it)) } +
+            listOfNotNull(status(content))
+        ).joinToString(", ")
 
     /** "Resets 14:30", with the day when it isn't today. Null when unknown or already past. */
     fun reset(meter: Meter): String? =

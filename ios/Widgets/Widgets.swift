@@ -41,7 +41,7 @@ struct ListWidget: Widget {
             WidgetEntryView(entry: $0)
         }
         .configurationDisplayName("List")
-        .description("Several providers, one bar each.")
+        .description("Several providers as bars or rings.")
         .supportedFamilies([.systemMedium, .systemLarge, .systemExtraLarge])
     }
 }

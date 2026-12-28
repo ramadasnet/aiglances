@@ -61,6 +61,20 @@ struct Formats: Sendable {
         return amount.value.formatted(abs(amount.value) >= 1000 ? style.precision(.fractionLength(0)) : style)
     }
 
+    /// "$12", "$1.2K" or "1.2K cr", where an amount has to be short.
+    func shortValue(_ meter: Meter) -> String {
+        guard let amount = meter.amount else { return value(meter) }
+        guard let code = amount.currency else {
+            return amount.value.formatted(.number.notation(.compactName).locale(locale)) + " cr"
+        }
+        let style = FloatingPointFormatStyle<Double>.Currency(code: code, locale: locale).notation(.compactName)
+        return amount.value.formatted(
+            abs(amount.value) >= 10 && abs(amount.value) < 1000
+                ? style.precision(.fractionLength(0))
+                : style.precision(.significantDigits(1...2))
+        )
+    }
+
     /// "Resets 14:30", with the day when it isn't today. Nil when unknown or already past.
     func reset(_ meter: Meter) -> String? { meter.resetsAt.flatMap { $0 > now ? "Resets \(time($0))" : nil } }
 
@@ -120,6 +134,14 @@ struct Formats: Sendable {
             ProviderInfo[content.provider].name, content.isDemo ? Self.demo : nil, meter.map(label), meter.map(value),
             status(content) ?? meter.flatMap(reset),
         ].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// What VoiceOver says for a logo in its rings: both limits with their reset times, or the amount.
+    func spokenRings(_ content: ProviderContent) -> String {
+        let meters = content.rings.isEmpty ? Array(content.meters.prefix(1)) : content.rings
+        let limits: [String?] = meters.flatMap { [label($0), value($0), reset($0)] }
+        let texts: [String?] = [ProviderInfo[content.provider].name, content.isDemo ? Self.demo : nil] + limits + [status(content)]
+        return texts.compactMap { $0 }.joined(separator: ", ")
     }
 
     static func interval(_ minutes: Int) -> String {
