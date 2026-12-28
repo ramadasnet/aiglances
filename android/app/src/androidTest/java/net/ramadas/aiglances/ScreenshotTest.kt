@@ -160,17 +160,17 @@ class ScreenshotTest {
         waitUntil("The rings were not placed") { app.updater.placed().size > before.size }
         val id = (app.updater.placed().keys - before).single()
         waitUntil("The widget lost its style") { state.widgets[id]?.listStyle == ListStyle.RINGS }
-        val claude = By.descStartsWith("${Providers[ProviderId.CLAUDE].name}, 5-hour").hasDescendant(By.res(app.packageName, "ring"))
+        val logo = By.descStartsWith("OpenCode Go, 5-hour").hasDescendant(By.res(app.packageName, "ring"))
         for (dark in listOf(false, true)) {
             wallpaper(dark)
             device.executeShellCommand("cmd uimode night " + if (dark) "yes" else "no")
             firstPage()
-            repeat(PAGES) { if (!device.hasObject(claude)) nextPage() }
-            find(claude)
+            repeat(PAGES) { if (!device.hasObject(logo)) nextPage() }
+            find(logo)
             save("home-rings" + if (dark) "-dark" else "")
         }
-        find(claude).click()
-        find(By.text("Open the provider's page"))
+        find(logo).click()
+        find(By.text("Replace key"))
     }
 
     /** Bars are put in order by dragging a handle or with a screen reader's actions, and the placed widget keeps that order. */
