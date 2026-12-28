@@ -20,7 +20,11 @@ fun createStateStore(context: Context): DataStore<AppState> = DataStoreFactory.c
 )
 
 internal object StateSerializer : Serializer<AppState> {
-    private val json = Json { ignoreUnknownKeys = true }
+    // A setting from a newer version, like a widget style this one doesn't have, falls back to its default.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     override val defaultValue = AppState()
 
