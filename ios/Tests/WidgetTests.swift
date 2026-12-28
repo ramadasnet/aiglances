@@ -389,6 +389,27 @@ struct AppLinkTests {
         #expect(try link("https://server") == nil)
     }
 
+    @Test func providerLinksOpenTheirProvider() throws {
+        for id in ProviderId.allCases {
+            let url = try #require(AppLink.provider(id))
+            #expect(AppLink(url) == .provider(id))
+        }
+    }
+
+    @Test func singleProviderWidgetsOpenTheirProvider() {
+        var state = state([.devin: record()])
+        state.accounts[.devin]?.fromServer = true
+        for kind in [WidgetKind.square, .bar] {
+            let config = WidgetConfig(kind: kind, providers: [.devin])
+            func link() -> String? { AppLink.widget(state, widgetContent(state, config, lowPower: false, now: now))?.absoluteString }
+            state.usage[.devin]?.error = nil
+            #expect(link() == "aiglances://provider/devin")
+            state.usage[.devin]?.error = .signIn
+            #expect(link() == "aiglances://provider/devin")
+        }
+        #expect(AppLink.widget(state, []) == nil)
+    }
+
     @Test func aTapOnAWidgetLeadsToWhatNeedsFixing() {
         var state = state([.zai: record(error: .signIn), .claude: record()])
         let config = WidgetConfig(kind: .list)

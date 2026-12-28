@@ -38,7 +38,7 @@ import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.UsageError
 import net.ramadas.aiglances.providers.ProviderInfo
 
-/** Shows one provider and how it is read. Its key can be set up here, unless only the server can read it. */
+/** Shows a provider's usage and connection actions. */
 @Composable
 fun ProviderSheet(
     app: App,
@@ -57,15 +57,11 @@ fun ProviderSheet(
     SetupSheet(secure = entersKey, onDismiss) {
         SheetHeader(
             info.name,
-            stringResource(if (state.isDemo(info.id)) R.string.demo_provider else if (fromServer) R.string.route_from_server else routeText(info.route)),
+            if (state.isDemo(info.id)) stringResource(R.string.demo_provider) else null,
             icon = { Monogram(info, enabled = account != null || info.adapter != null) },
         )
         problem(record, fromServer)?.let { ErrorText(it) }
         record?.report?.meters?.forEach { MeterRow(it) }
-        // The notes of a provider with an adapter are about using a key on this device.
-        if (info.adapter == null || !fromServer || entersKey) {
-            Text(stringResource(info.notes), style = MaterialTheme.typography.bodyMedium)
-        }
         if (account == null && reason != null) {
             Text(
                 if (state.server.isDemo) reason else stringResource(R.string.missing_on_server, reason),

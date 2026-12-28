@@ -14,6 +14,7 @@ import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.Meter
+import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
@@ -24,7 +25,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** What taps do. The preview in the app has none. */
-class WidgetActions(val open: PendingIntent, val refresh: PendingIntent)
+class WidgetActions(val open: PendingIntent, val refresh: PendingIntent, val openProvider: (ProviderId) -> PendingIntent)
 
 /**
  * Draws a widget for one exact size as native views. The app's previews apply the same views, so what the editor shows
@@ -56,7 +57,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         when (config.kind) {
             WidgetKind.SQUARE -> views.square(config, content.firstOrNull(), palette, size)
             WidgetKind.BAR -> views.bar(config, content.firstOrNull(), palette, size)
-            WidgetKind.LIST -> views.list(config, content, palette, size)
+            WidgetKind.LIST -> views.list(config, content, palette, size, actions)
         }
         actions?.let {
             views.setOnClickPendingIntent(android.R.id.background, it.open)
@@ -173,6 +174,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         content: List<ProviderContent>,
         palette: WidgetPalette,
         size: SizeF,
+        actions: WidgetActions?,
     ) {
         removeAllViews(R.id.rows)
         val compact = config.listStyle == ListStyle.COMPACT
@@ -186,6 +188,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         content.take(fits).forEach {
             val row = if (compact) compactRow(config, it, palette, width)
                 else meterRow(config, it, it.main, palette, width, Row.PROVIDER)
+            actions?.let { taps -> row.setOnClickPendingIntent(R.id.row, taps.openProvider(it.provider)) }
             addView(R.id.rows, row)
         }
         if (content.isEmpty()) addView(R.id.rows, messageRow(context.getString(R.string.choose_providers), palette))

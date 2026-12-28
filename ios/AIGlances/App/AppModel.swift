@@ -33,6 +33,11 @@ final class AppModel {
     private(set) var isLoaded = false
     var isRefreshing: Bool { refreshes > 0 }
     var sheet: Sheet?
+    /// The sheet on screen. A link can open the app before its state is read, and sheets look at the state only when they open.
+    var presentedSheet: Sheet? {
+        get { isLoaded ? sheet : nil }
+        set { sheet = newValue }
+    }
 
     private var refreshes = 0
     private var hasStarted = false

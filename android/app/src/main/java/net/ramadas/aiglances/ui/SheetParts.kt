@@ -69,12 +69,12 @@ fun SetupSheet(secure: Boolean, onDismiss: () -> Unit, content: @Composable Colu
 }
 
 @Composable
-fun SheetHeader(title: String, subtitle: String, icon: @Composable () -> Unit) {
+fun SheetHeader(title: String, subtitle: String?, icon: @Composable () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         icon()
         Column {
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            Text(
+            if (subtitle != null) Text(
                 subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

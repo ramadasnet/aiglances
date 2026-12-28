@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shows one provider and how it is read. Its key can be set up here, unless only the server can read it.
+/// Shows a provider's usage and connection actions.
 struct ProviderView: View {
     /// GitHub's published AI credits per month, December 2026. Only a shortcut: the user can type any number.
     private static let copilotPlans = [("Pro", 1500), ("Pro+", 7000), ("Max", 20_000)]
@@ -27,21 +27,24 @@ struct ProviderView: View {
         let record = model.state.usage[info.id]
         let server = model.state.server
         let fromServer = account?.fromServer == true
+        let reason = account == nil ? server?.missing[info.id] : nil
+        let warnsAboutOwnKey = server?.isDemo == false && entersKey
+        let providerLink = info.adapter == nil ? URL(string: info.link) : nil
         NavigationStack {
             Form {
                 Section {
-                    SheetHeader(title: info.name, subtitle: model.state.isDemo(info.id) ? "Demo, made-up figures" : fromServer ? "From your server" : info.route.text) {
+                    SheetHeader(title: info.name, subtitle: model.state.isDemo(info.id) ? "Demo, made-up figures" : nil) {
                         Monogram(info: info, isActive: account != nil || info.adapter != nil)
                     }
                     if let problem = record?.problem(server: fromServer ? server : nil) { ProblemText(problem) }
                     ForEach(Array((record?.report?.meters ?? []).enumerated()), id: \.offset) { MeterRow(meter: $0.element) }
                 }
-                Section {
-                    // The notes of a provider with an adapter are about using a key on this device.
-                    if info.adapter == nil || !fromServer || entersKey { Text(info.notes) }
-                    if account == nil, let reason = server?.missing[info.id] { Text(server?.isDemo == true ? reason : "Your server says: \(reason)") }
-                    if server?.isDemo == false && entersKey { Text("With a key here, this app asks \(info.name) directly instead of your server.") }
-                    if info.adapter == nil, let link = URL(string: info.link) { Link("Open the provider's page", destination: link) }
+                if reason != nil || warnsAboutOwnKey || providerLink != nil {
+                    Section {
+                        if let reason { Text(server?.isDemo == true ? reason : "Your server says: \(reason)") }
+                        if warnsAboutOwnKey { Text("With a key here, this app asks \(info.name) directly instead of your server.") }
+                        if let providerLink { Link("Open the provider's page", destination: providerLink) }
+                    }
                 }
                 if entersKey { keyForm }
                 if info.asksAllowance && (entersKey || ownAccount != nil) { allowanceForm }

@@ -110,7 +110,7 @@ struct WidgetEntryView: View {
     var body: some View {
         Group {
             if let content = entry.content {
-                WidgetContentView(config: entry.config, content: content, palette: palette, formats: Formats(now: entry.date))
+                WidgetContentView(config: entry.config, content: content, palette: palette, formats: Formats(now: entry.date), linksProviders: true)
             } else {
                 Text("Unlock this device to see your usage").font(.footnote).multilineTextAlignment(.center)
                     .foregroundStyle(palette.text.color)
