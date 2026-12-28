@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A list that is one row high: what the footer says goes below the refresh button. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true"
+    android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+    <include layout="@layout/widget_background" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/widget_padding">
+
+        <LinearLayout
+            android:id="@+id/rows"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginVertical="4dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical" />
+
+        <LinearLayout
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <include layout="@layout/widget_refresh" />
+
+            <!-- Close to the icon, over the empty edge of its touch target. In dp, because it has to fit there. -->
+            <TextView
+                android:id="@+id/footer"
+                style="@style/Widget.Detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-13dp"
+                android:gravity="center_horizontal"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:textSize="11dp"
+                tools:ignore="SpUsage" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

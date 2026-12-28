@@ -13,6 +13,7 @@ import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AvatarStyle
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
+import net.ramadas.aiglances.data.LogoColorMode
 import net.ramadas.aiglances.data.Meter
 import net.ramadas.aiglances.data.ProviderId
 import net.ramadas.aiglances.data.SquareStyle
@@ -35,6 +36,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
     private val formats = Formats(context, now)
     private val paint = TextPaint()
     private val mediumFont = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val ringMasks = RingMasks(context.resources)
 
     fun render(
         config: WidgetConfig,
@@ -49,7 +51,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val layout = when (config.kind) {
             WidgetKind.SQUARE -> R.layout.widget_square
             WidgetKind.BAR -> R.layout.widget_bar
-            WidgetKind.LIST -> R.layout.widget_list
+            WidgetKind.LIST -> if (isStrip(config, size)) R.layout.widget_list_strip else R.layout.widget_list
         }
         val views = RemoteViews(context.packageName, layout)
         views.background(config, palette, size, exactSize)
@@ -57,7 +59,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         when (config.kind) {
             WidgetKind.SQUARE -> views.square(config, content.firstOrNull(), palette, size)
             WidgetKind.BAR -> views.bar(config, content.firstOrNull(), palette, size)
-            WidgetKind.LIST -> views.list(config, content, palette, size, actions)
+            WidgetKind.LIST ->
+                if (config.showsRings && content.isNotEmpty()) views.rings(config, content, palette, size, actions)
+                else views.list(config, content, palette, size, actions)
         }
         actions?.let {
             views.setOnClickPendingIntent(android.R.id.background, it.open)
@@ -177,9 +181,11 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         actions: WidgetActions?,
     ) {
         removeAllViews(R.id.rows)
-        val compact = config.listStyle == ListStyle.COMPACT
-        val width = size.width - 2 * PADDING
-        var height = PADDING + FOOTER_HEIGHT
+        val strip = isStrip(config, size)
+        // With large text even one default row can be too high for a strip.
+        val compact = config.listStyle == ListStyle.COMPACT || strip && rowHeight(hasBar = true) > size.height - 2 * BAR_PADDING
+        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
+        var height = if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
         val fits = content.takeWhile {
             height += if (compact) maxOf(COMPACT_BADGE_SIZE, 18f * context.resources.configuration.fontScale) + 4
                 else rowHeight(hasBar = it.main?.percent != null)
@@ -193,15 +199,147 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         }
         if (content.isEmpty()) addView(R.id.rows, messageRow(context.getString(R.string.choose_providers), palette))
 
+        footer(content, content.size - fits, palette, size, strip)
+    }
+
+    /** A list too low for a row above its footer. It keeps the refresh button beside the row, and leaves out the time. */
+    private fun isStrip(config: WidgetConfig, size: SizeF): Boolean =
+        size.height < if (config.showsRings) RING_STRIP else LIST_STRIP
+
+    private fun RemoteViews.footer(content: List<ProviderContent>, hidden: Int, palette: WidgetPalette, size: SizeF, strip: Boolean, status: String? = null) {
         // The oldest reading, so that the time holds for every row.
-        val updated = content.filter { it.status == Status.OK }.minOfOrNull { it.fetchedAt }?.let(formats::updated)
-        val hidden = (content.size - fits).takeIf { it > 0 }?.let { context.getString(R.string.more_providers, it) }
+        val updated = content.filter { it.status == Status.OK }.minOfOrNull { it.fetchedAt }?.let(formats::updated) ?: status
         val demo = when {
             content.none { it.isDemo } -> null
             content.all { it.isDemo } -> R.string.demo
             else -> R.string.demo_partly
+        }?.let(context::getString)
+        val more = hidden.takeIf { it > 0 }?.let { context.getString(R.string.more_providers, it) }
+        if (strip) {
+            // Only one of them fits below the button. A screen reader gets both.
+            show(R.id.footer, demo != null || more != null)
+            text(R.id.footer, demo ?: context.getString(R.string.more_short, hidden), palette.textSecondary)
+            setContentDescription(R.id.footer, listOfNotNull(demo, more).joinToString(", "))
+        } else {
+            val texts = listOf(listOfNotNull(demo, updated, more), listOfNotNull(demo, more)).map { it.joinToString(" · ") }
+            // What isn't there matters more than the time. Without either, a cut time is better than nothing.
+            val room = size.width - 2 * PADDING - (TOUCH_TARGET - PADDING)
+            text(R.id.footer, fitting(texts, room, fallback = texts.last().ifEmpty { texts.first() }).orEmpty(), palette.textSecondary)
         }
-        text(R.id.footer, listOfNotNull(demo?.let(context::getString), updated, hidden).joinToString(" · "), palette.textSecondary)
+    }
+
+    private fun RemoteViews.rings(
+        config: WidgetConfig,
+        content: List<ProviderContent>,
+        palette: WidgetPalette,
+        size: SizeF,
+        actions: WidgetActions?,
+    ) {
+        removeAllViews(R.id.rows)
+        val strip = isStrip(config, size)
+        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
+        val height = size.height - if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
+        val label = (RING_LABEL_HEIGHT * context.resources.configuration.fontScale).takeUnless { strip }
+        val grid = RingGrid.of(content.size, width, height, label)
+        content.take(grid.capacity).chunked(grid.columns).forEach { items ->
+            val row = RemoteViews(context.packageName, R.layout.widget_ring_row)
+            // A last row with fewer keeps to the columns above it.
+            row.setFloat(R.id.ring_row, "setWeightSum", grid.columns.toFloat())
+            for (item in items) {
+                val cell = ring(config, item, palette, grid, width / grid.columns)
+                actions?.let { cell.setOnClickPendingIntent(R.id.row, it.openProvider(item.provider)) }
+                row.addView(R.id.ring_row, cell)
+            }
+            addView(R.id.rows, row)
+        }
+        // No ring has room for words. When none is up to date, the footer says why.
+        val status = (content.filter { it.meters.isNotEmpty() }.ifEmpty { content }).minByOrNull { it.fetchedAt }?.let(formats::status)
+        footer(content, content.size - grid.capacity, palette, size, strip, status)
+    }
+
+    private fun ring(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, grid: RingGrid, width: Float) =
+        RemoteViews(context.packageName, R.layout.widget_ring).apply {
+            val diameter = grid.diameter
+            val rings = item.rings
+            val amount = item.main?.takeIf { rings.isEmpty() }
+            size(R.id.ring, diameter)
+
+            val mark = when {
+                item.needsAttention -> R.drawable.ic_ring_alert
+                item.status == Status.STALE || item.status == Status.OFFLINE -> R.drawable.ic_ring_old
+                else -> null
+            }
+            if (mark != null) {
+                show(R.id.ring_mark, true)
+                size(R.id.ring_mark, diameter * RING_MARK)
+                setImageViewResource(R.id.ring_mark, mark)
+                (if (item.needsAttention) palette.high else palette.textSecondary).setList(this, R.id.ring_mark, "setImageTintList")
+            }
+
+            // Without a ring to sit on, the mark goes beside the logo.
+            if (mark != null && amount != null) {
+                val bottom = if (grid.hasLabels) 0.16f else 0.4f
+                setViewLayoutMargin(R.id.ring_mark, RemoteViews.MARGIN_BOTTOM, diameter * bottom, TypedValue.COMPLEX_UNIT_DIP)
+                setViewLayoutMargin(R.id.ring_mark, RemoteViews.MARGIN_RIGHT, diameter * 0.03f, TypedValue.COMPLEX_UNIT_DIP)
+            }
+
+            // An amount has no limit, so it gets no ring: an empty one would say that nothing was used.
+            if (amount == null) {
+                setImageViewBitmap(R.id.ring_track, ringMasks.tracks(diameter, rings.size.coerceAtLeast(1), mark != null))
+                // A tint, because a color filter would show a translucent color over black.
+                palette.track.setList(this, R.id.ring_track, "setImageTintList")
+            }
+            rings.forEachIndexed { index, meter ->
+                val isInner = rings.size == 2 && index == 0
+                val id = if (isInner) R.id.ring_inner else R.id.ring_outer
+                val percent = meter.percent!!
+                if (percent > 0) {
+                    setImageViewBitmap(id, ringMasks.used(diameter, percent, isInner, mark != null))
+                    palette.barColor(percent, item.provider, config).setList(this, id, "setImageTintList")
+                }
+            }
+
+            ringLogo(config, item, palette, diameter)
+
+            val values = amount?.let { listOf(formats.value(it), formats.shortValue(it)) }
+                ?: listOfNotNull(rings.maxByOrNull { it.percent!! }?.let(formats::value))
+            show(R.id.ring_label, grid.hasLabels)
+            if (grid.hasLabels) {
+                text(R.id.ring_label, values.firstOrNull { textWidth(it, 11f, bold = true) <= width - 6 }.orEmpty(), palette.text)
+            } else if (amount != null) {
+                val textSize = diameter * RING_VALUE
+                val value = values.firstOrNull { textWidth(it, textSize / context.resources.configuration.fontScale, bold = true) <= diameter }
+                if (value != null) {
+                    show(R.id.ring_value, true)
+                    text(R.id.ring_value, value, palette.text)
+                    // In dp, because the text has to fit where the ring would be.
+                    setTextViewTextSize(R.id.ring_value, TypedValue.COMPLEX_UNIT_DIP, textSize)
+                    setViewLayoutMargin(R.id.badge, RemoteViews.MARGIN_BOTTOM, diameter * RING_VALUE, TypedValue.COMPLEX_UNIT_DIP)
+                    setViewLayoutMargin(R.id.ring_value, RemoteViews.MARGIN_BOTTOM, diameter * 0.12f, TypedValue.COMPLEX_UNIT_DIP)
+                }
+            }
+            setContentDescription(R.id.row, formats.spokenRings(item))
+        }
+
+    /** The logo or the initials in the middle. Without its disc, which would look like one more ring, unless its color needs one. */
+    private fun RemoteViews.ringLogo(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, diameter: Float) {
+        badge(item, palette, config)
+        val side = diameter * RING_CENTER
+        size(R.id.badge, side)
+        if (config.avatarStyle == AvatarStyle.INITIALS) {
+            setTextViewTextSize(R.id.badge_monogram, TypedValue.COMPLEX_UNIT_DIP, side * 0.5f)
+        } else {
+            val onDisc = config.logoColorMode == LogoColorMode.COLORED
+            val padding = (side * (if (onDisc) 0.16f else 0.09f) * context.resources.displayMetrics.density).roundToInt()
+            setViewPadding(R.id.badge_logo, padding, padding, padding, padding)
+            if (onDisc) return
+        }
+        WidgetColor.Fixed(Color.TRANSPARENT).setList(this, R.id.badge, "setBackgroundTintList")
+    }
+
+    private fun RemoteViews.size(id: Int, side: Float) {
+        setViewLayoutWidth(id, side, TypedValue.COMPLEX_UNIT_DIP)
+        setViewLayoutHeight(id, side, TypedValue.COMPLEX_UNIT_DIP)
     }
 
     private enum class Row {
@@ -386,6 +524,17 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         const val SMALL_SQUARE = 120f
         const val TALL_BAR = 88f
         const val TOUCH_TARGET = 48f
+
+        /** Below these heights a list is a strip. */
+        const val LIST_STRIP = 90f
+        const val RING_STRIP = 100f
+
+        /** With the gap above it, at the normal font size. */
+        const val RING_LABEL_HEIGHT = 16f
+
+        /** Shares of a ring's diameter: the room for the logo, and the height of an amount in place of rings. */
+        const val RING_CENTER = 0.46f
+        const val RING_VALUE = 0.24f
 
         /** Around the detail, with a little spare because launchers round text widths up. */
         const val GAPS = 20f

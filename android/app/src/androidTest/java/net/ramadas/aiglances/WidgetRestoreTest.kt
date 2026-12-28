@@ -67,9 +67,12 @@ class WidgetRestoreTest {
         }
     }
 
-    private fun View.bars(): List<ProgressBar> = when {
-        this is ProgressBar && id == R.id.row_bar -> listOf(this)
-        this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).bars() }
+    private fun View.bars(): List<ProgressBar> = all(R.id.row_bar)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : View> View.all(wanted: Int): List<T> = when {
+        id == wanted -> listOf(this as T)
+        this is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).all(wanted) }
         else -> emptyList()
     }
 
@@ -97,11 +100,11 @@ class WidgetRestoreTest {
                         content, SizeF(330f, 900f),
                     )
                     for (context in modes) {
-                        val bars = list.apply(context, FrameLayout(context)).bars()
-                        assertEquals(providers.size, bars.size)
-                        bars.forEachIndexed { index, bar ->
-                            check(bar.progressTintList!!.defaultColor, context, 3.0, "${providers[index]} $style")
-                        }
+                        val widget = list.apply(context, FrameLayout(context))
+                        val colors = if (style == ListStyle.RINGS) widget.all<ImageView>(R.id.ring_outer).map { it.imageTintList!! }
+                            else widget.all<ProgressBar>(R.id.row_bar).map { it.progressTintList!! }
+                        assertEquals(providers.size, colors.size)
+                        colors.forEachIndexed { index, color -> check(color.defaultColor, context, 3.0, "${providers[index]} $style") }
                     }
                 }
                 for (item in content) {

@@ -1,0 +1,11 @@
+<!-- The hands of a clock cut out of a disc. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:fillColor="@android:color/white"
+        android:fillType="evenOdd"
+        android:pathData="M8,0a8,8 0 1,1 0,16a8,8 0 1,1 0,-16ZM7,3.2h2v4.4l3,2.4l-1.2,1.6l-3.8,-3.1Z" />
+</vector>

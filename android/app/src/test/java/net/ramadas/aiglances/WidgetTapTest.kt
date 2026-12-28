@@ -43,14 +43,16 @@ class WidgetTapTest {
     }
 
     @Test
-    fun `each list row opens its provider in both styles`() {
+    fun `each list row opens its provider in every style`() {
         val content = listOf(ProviderContent(ProviderId.DEVIN, Status.SIGN_IN), ProviderContent(ProviderId.CLAUDE, Status.OK))
         val actions = app.updater.actions(42, WidgetKind.LIST, content, state)
         for (style in ListStyle.entries) {
             val config = WidgetConfig(WidgetKind.LIST, listStyle = style)
             val views = WidgetRenderer(app).render(config, content, SizeF(330f, 200f), actions = actions)
             val widget = views.apply(app, FrameLayout(app))
-            val rows = widget.findViewById<LinearLayout>(R.id.rows)
+            val list = widget.findViewById<LinearLayout>(R.id.rows)
+            // Rings are side by side in a row of their own.
+            val rows = if (style == ListStyle.RINGS) list.getChildAt(0) as LinearLayout else list
 
             assertEquals(2, rows.childCount)
             assertTrue(rows.getChildAt(0).performClick())
