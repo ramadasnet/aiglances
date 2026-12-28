@@ -189,6 +189,16 @@ class WidgetRingsTest {
     }
 
     @Test
+    fun `a narrow footer keeps the number of missing logos, and a time on its own`() {
+        fun footer(count: Int, width: Float) = render(ProviderId.entries.take(count).map { content(it, weekly) }, SizeF(width, 110f))
+            .findViewById<TextView>(R.id.footer).text.toString()
+        assertEquals("10 more", footer(13, 180f))
+        assertTrue(footer(13, 330f).let { it.startsWith("Updated") && it.endsWith("7 more") })
+        assertEquals("1 more", footer(2, 120f))
+        assertTrue(footer(1, 120f).startsWith("Updated"))
+    }
+
+    @Test
     fun `a screen reader hears both limits, an amount, or what is wrong`() {
         val formats = Formats(app, now)
         fun reset(meter: Meter) = formats.reset(meter)

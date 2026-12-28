@@ -221,10 +221,10 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             text(R.id.footer, demo ?: context.getString(R.string.more_short, hidden), palette.textSecondary)
             setContentDescription(R.id.footer, listOfNotNull(demo, more).joinToString(", "))
         } else {
-            val texts = listOf(listOfNotNull(demo, updated, more), listOfNotNull(demo, more)).map { it.joinToString(" · ") }
-            // What isn't there matters more than the time. Without either, a cut time is better than nothing.
+            // What isn't there matters more than the time. A time on its own may be cut: that is better than nothing.
+            val texts = listOf(listOfNotNull(demo, updated, more), listOfNotNull(demo, more)).filter { it.isNotEmpty() }.map { it.joinToString(" · ") }
             val room = size.width - 2 * PADDING - (TOUCH_TARGET - PADDING)
-            text(R.id.footer, fitting(texts, room, fallback = texts.last().ifEmpty { texts.first() }).orEmpty(), palette.textSecondary)
+            text(R.id.footer, fitting(texts, room).orEmpty(), palette.textSecondary)
         }
     }
 
