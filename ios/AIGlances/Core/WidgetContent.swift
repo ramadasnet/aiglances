@@ -62,6 +62,8 @@ struct ProviderContent: Equatable, Sendable {
     var isDemo = false
 
     var main: Meter? { meters.first }
+    /// The limits that the ring style draws: the inner ring, then the outer one. Only one when there is one range.
+    var rings: [Meter] { meters.rings() }
     var needsAttention: Bool { [.signIn, .failed, .notConnected].contains(status) }
 }
 
@@ -69,14 +71,16 @@ struct ProviderContent: Equatable, Sendable {
 func widgetContent(_ state: AppState, _ config: WidgetConfig, lowPower: Bool, now: Date) -> [ProviderContent] {
     config.shownProviders(state).map { id in
         guard state.accounts[id] != nil, let record = state.usage[id] else { return ProviderContent(provider: id, status: .notConnected) }
-        let meters = (record.report?.meters ?? []).leadBy(config.window)
+        // Rings show two limits of their own choice.
+        let meters = (record.report?.meters ?? []).leadBy(config.showsRings ? nil : config.window)
+        let shown = config.shownMeters(meters)
         let status: Status = switch record.error {
         case .signIn: .signIn
         case .offline: .offline
         case .some: .failed
         case nil:
-            if let main = meters.first {
-                if let reset = main.resetsAt, reset <= now { .stale }
+            if !shown.isEmpty {
+                if shown.contains(where: { $0.resetsAt.map { $0 <= now } ?? false }) { .stale }
                 else if now.timeIntervalSince(record.fetchedAt ?? .distantPast) > RefreshPolicy.staleAfter(config, lowPower: lowPower) { .stale }
                 else { .ok }
             } else { .loading }
@@ -90,7 +94,7 @@ func widgetContent(_ state: AppState, _ config: WidgetConfig, lowPower: Bool, no
 func widgetChanges(_ state: AppState, _ config: WidgetConfig, lowPower: Bool, now: Date, calendar: Calendar = .current) -> [Date] {
     let content = widgetContent(state, config, lowPower: lowPower, now: now)
     let midnight = calendar.nextDate(after: now, matching: DateComponents(hour: 0), matchingPolicy: .nextTime)
-    let resets = content.flatMap { $0.meters.prefix(config.allLimits ? .max : 1) }.compactMap(\.resetsAt)
+    let resets = content.flatMap { config.allLimits ? $0.meters : config.shownMeters($0.meters) }.compactMap(\.resetsAt)
     let old = content.compactMap { $0.fetchedAt.map { $0 + RefreshPolicy.staleAfter(config, lowPower: lowPower) + 1 } }
     let times = (resets + old + [midnight].compactMap { $0 }).filter { $0 > now && $0 < now + 24 * 3600 }.sorted()
     return times.reduce(into: []) { kept, time in
@@ -99,7 +103,27 @@ func widgetChanges(_ state: AppState, _ config: WidgetConfig, lowPower: Bool, no
     }
 }
 
+private extension WidgetConfig {
+    /// The limits whose reset makes the widget's figures old.
+    func shownMeters(_ meters: [Meter]) -> [Meter] {
+        let rings = showsRings ? meters.rings() : []
+        return rings.isEmpty ? Array(meters.prefix(1)) : rings
+    }
+}
+
 extension [Meter] {
+    /// The limit with the shortest range and the one with the longest, or just one when all have the same range. Several
+    /// limits of one range follow the rule of `leadBy`: the one for the whole plan, or else the one closest to running out.
+    /// Amounts without a percentage can't fill a ring.
+    func rings() -> [Meter] {
+        let limits = filter { $0.percent != nil }
+        let forPlan = limits.filter { !$0.toolsOnly }
+        let candidates = forPlan.isEmpty ? limits : forPlan
+        let windows = Set(candidates.map(\.window)).sorted()
+        return Set([windows.first, windows.last].compactMap { $0 }).sorted()
+            .compactMap { window in candidates.filter { $0.window == window }.leadBy(window).first }
+    }
+
     /// Puts the meter for `window` first. Without a choice, or when the provider doesn't report that limit, it is the one
     /// closest to running out. When several limits are for that window, the one for the whole plan leads, or else the one
     /// closest to running out. A tools-only allowance leads only when there is nothing else.

@@ -170,7 +170,11 @@ enum WidgetTheme: String, CaseIterable, Sendable {
 
 enum SquareStyle: String, CaseIterable, Sendable { case pie, number }
 
-enum ListStyle: String, CaseIterable, Sendable { case standard, compact }
+enum ListStyle: String, CaseIterable, Sendable {
+    case standard, compact
+    /// Logos side by side, each in rings for its shortest and its longest limit.
+    case rings
+}
 
 enum BarColorMode: String, CaseIterable, Sendable { case usage, provider }
 
@@ -223,6 +227,8 @@ struct WidgetConfig: Equatable, Sendable {
     var borderStyle = BorderStyle.standard
     var avatarStyle = AvatarStyle.logo
     var logoColorMode = LogoColorMode.monochrome
+
+    var showsRings: Bool { kind == .list && listStyle == .rings }
 
     var showsGlassRim: Bool { theme == .glass && borderStyle == .standard }
 
