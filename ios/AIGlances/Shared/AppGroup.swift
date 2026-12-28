@@ -73,7 +73,7 @@ struct Keychain: CredentialStore {
 #if DEBUG
 /// Turned on by the app's launch arguments, see ios/README.md. A file tells the widgets, which are another process.
 enum DemoMode {
-    private struct Settings: Codable { var theme: String? }
+    private struct Settings: Codable { var theme: String?; var stays: Bool? }
 
     static let repository = UsageRepository(store: AppGroup.store, credentials: DemoCredentials(), http: DemoHttp())
 
@@ -90,7 +90,12 @@ enum DemoMode {
     /// `-AIGlancesDemo` alone fills the app; `-AIGlancesDemo empty` starts without any provider.
     static func start(_ arguments: [String]) async throws {
         guard let index = arguments.firstIndex(of: "-AIGlancesDemo") else {
-            // Demo figures never stay behind for a real launch.
+            // Demo figures never stay behind for a real launch, except once when a test cold-starts via a link.
+            if let data = try? Data(contentsOf: file), var settings = try? JSONDecoder().decode(Settings.self, from: data), settings.stays == true {
+                settings.stays = false
+                try JSONEncoder().encode(settings).write(to: file)
+                return
+            }
             if isOn {
                 try FileManager.default.removeItem(at: file)
                 try AppGroup.store.update { $0 = AppState() }
@@ -98,7 +103,7 @@ enum DemoMode {
             return
         }
         let theme = arguments.firstIndex(of: "-AIGlancesDemoTheme").flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
-        try JSONEncoder().encode(Settings(theme: theme)).write(to: file)
+        try JSONEncoder().encode(Settings(theme: theme, stays: arguments.contains("-AIGlancesDemoStays"))).write(to: file)
         try AppGroup.store.update { $0 = AppState() }
         if arguments.indices.contains(index + 1), arguments[index + 1] == "empty" { return }
         _ = try await repository.connectServer(DemoHttp.server, token: DemoHttp.key)

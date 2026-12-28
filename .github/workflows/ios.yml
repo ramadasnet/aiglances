@@ -2,7 +2,8 @@ name: iOS
 
 # Mac runners are scarce and queue. So: one run per push, only when the app changes, and a newer push cancels the older run.
 # It runs on pushes and not on pull requests, because both together would build everything twice.
-# The test in UITests is compiled here, but only runs in the "iOS screenshots" workflow, which is started by hand.
+# The lifecycle UI tests in LifecycleTests run here with the unit tests.
+# The screenshot test in UITests is compiled here, but only runs in the "iOS screenshots" workflow, which is started by hand.
 on:
   workflow_dispatch:
   push:
