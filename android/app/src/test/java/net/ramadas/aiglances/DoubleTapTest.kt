@@ -29,9 +29,10 @@ class DoubleTapTest {
     private val app = RuntimeEnvironment.getApplication() as App
     private val taps = DoubleTaps()
     private val done = mutableListOf<String>()
+    private var slow = false
     private val timeout = ViewConfiguration.getDoubleTapTimeout().toLong()
 
-    private fun tap(id: Int, target: String = "app") = taps.tap(id, onDouble = { done += "refresh $id" }) { done += "open $id $target" }
+    private fun tap(id: Int, target: String = "app") = taps.tap(id, onDouble = { done += "refresh $id"; if (!slow) taps.finished(id) }) { done += "open $id $target" }
     private fun idle(millis: Long) = ShadowLooper.idleMainLooper(millis, TimeUnit.MILLISECONDS)
 
     @Test
@@ -62,6 +63,22 @@ class DoubleTapTest {
             idle(150)
         }
         idle(5 * timeout)
+        assertEquals(listOf("refresh 1"), done)
+        tap(1)
+        idle(timeout)
+        assertEquals(listOf("refresh 1", "open 1 app"), done)
+    }
+
+    @Test
+    fun `a tap that Android held back during the refresh adds nothing`() {
+        slow = true
+        tap(1)
+        tap(1)
+        idle(8_000)
+        tap(1)
+        taps.finished(1)
+        tap(1)
+        idle(timeout)
         assertEquals(listOf("refresh 1"), done)
         tap(1)
         idle(timeout)

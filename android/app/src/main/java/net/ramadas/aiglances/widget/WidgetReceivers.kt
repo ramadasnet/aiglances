@@ -10,8 +10,10 @@ import android.os.Bundle
 import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import net.ramadas.aiglances.App
@@ -70,10 +72,18 @@ class TapReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as App
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-        // Nothing here may wait with goAsync: Android holds the second tap back until the first one's receiver is done.
-        app.doubleTaps.tap(id, onDouble = { app.scope.launch { app.refreshWidget(id) } }) {
+        // A first tap may not wait with goAsync: Android holds the second one back until this receiver is done.
+        app.doubleTaps.tap(id, onDouble = { refresh(context, id) }) {
             val open = Intent(app, MainActivity::class.java).setData(intent.getStringExtra(EXTRA_OPEN)?.toUri())
             app.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun refresh(context: Context, id: Int) = launch(context) { app ->
+        try {
+            app.refreshWidget(id)
+        } finally {
+            withContext(Dispatchers.Main) { app.doubleTaps.finished(id) }
         }
     }
 

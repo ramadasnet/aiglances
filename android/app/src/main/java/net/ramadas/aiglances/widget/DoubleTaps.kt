@@ -18,11 +18,12 @@ class DoubleTaps {
     private var single: Runnable? = null
     private var quietUntil = 0L
 
+    /** [onDouble] has to end with a call to [finished]. */
     fun tap(id: Int, onDouble: () -> Unit, onSingle: () -> Unit) {
         val now = SystemClock.uptimeMillis()
-        // More taps right after a double one belong to it.
+        // More taps during or right after a double one belong to it.
         if (id == widget && now < quietUntil) {
-            quietUntil = now + timeout
+            quietUntil = maxOf(quietUntil, now + timeout)
             return
         }
         // A tap on another widget replaces one that still waits: only one of them can open.
@@ -31,7 +32,7 @@ class DoubleTaps {
         single = null
         widget = id
         if (isSecond) {
-            quietUntil = now + timeout
+            quietUntil = now + LONGEST + timeout
             onDouble()
         } else {
             quietUntil = 0L
@@ -40,5 +41,15 @@ class DoubleTaps {
                 onSingle()
             }.also { handler.postDelayed(it, timeout) }
         }
+    }
+
+    /** What the double tap on [id] started is done. Android delivers taps from that time only now. */
+    fun finished(id: Int) {
+        if (id == widget) quietUntil = SystemClock.uptimeMillis() + timeout
+    }
+
+    private companion object {
+        /** Longer than a receiver may hold taps back. */
+        const val LONGEST = 10_000L
     }
 }
