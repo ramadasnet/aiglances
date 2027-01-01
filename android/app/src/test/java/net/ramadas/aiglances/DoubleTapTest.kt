@@ -75,12 +75,22 @@ class DoubleTapTest {
         tap(2)
         idle(5 * timeout)
         assertEquals(listOf("open 2 app"), done)
-        // A double tap on one doesn't swallow a tap on the other.
+        // A double tap on one doesn't swallow a tap or a double tap on the other.
         tap(1)
         tap(1)
         tap(2)
         idle(5 * timeout)
         assertEquals(listOf("open 2 app", "refresh 1", "open 2 app"), done)
+        done.clear()
+        tap(1)
+        idle(100)
+        tap(1)
+        idle(50)
+        tap(2)
+        idle(50)
+        tap(2)
+        idle(5 * timeout)
+        assertEquals(listOf("refresh 1", "refresh 2"), done)
     }
 
     @Test

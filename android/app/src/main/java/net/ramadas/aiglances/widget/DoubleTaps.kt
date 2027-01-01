@@ -34,6 +34,7 @@ class DoubleTaps {
             quietUntil = now + timeout
             onDouble()
         } else {
+            quietUntil = 0L
             single = Runnable {
                 single = null
                 onSingle()
