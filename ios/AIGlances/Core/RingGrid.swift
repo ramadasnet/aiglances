@@ -1,6 +1,7 @@
 import Foundation
 
-/// How the ring style divides a widget. The same rules as on Android.
+/// How the ring style divides a widget. The same rules as on Android, which also has smaller ones
+/// for a provider that would be left out.
 struct RingGrid: Equatable, Sendable {
     /// Below this the rings and the logo run together.
     static let minDiameter = 40.0

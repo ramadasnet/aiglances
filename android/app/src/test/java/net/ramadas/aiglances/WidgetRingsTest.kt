@@ -134,15 +134,20 @@ class WidgetRingsTest {
         assertEquals(RingGrid(3, 1, 88f, hasLabels = true), grid(3, 302f, 158f))
         assertEquals(RingGrid(3, 2, 54f, hasLabels = true), grid(6, 302f, 158f))
         assertEquals(RingGrid(5, 3, 44f, hasLabels = false), grid(13, 302f, 158f))
-        assertEquals(RingGrid(5, 1, 44f, hasLabels = false), grid(13, 268f, 64f, null))
+        assertEquals(RingGrid(6, 1, 40f, hasLabels = false), grid(13, 268f, 64f, null))
+        // Comfortable gaps as long as everyone fits with them, then narrower ones.
+        assertEquals(RingGrid(5, 1, 40f, hasLabels = false), grid(5, 240f, 64f, null))
+        assertEquals(RingGrid(5, 1, 42f, hasLabels = false), grid(5, 236f, 64f, null))
+        assertEquals(RingGrid(5, 1, 36f, hasLabels = false), grid(5, 200f, 64f, null))
+        assertEquals(4, grid(5, 199f, 64f, null).capacity)
         for (count in 1..13) for (width in listOf(110f, 152f, 302f, 560f)) for (height in listOf(44f, 60f, 158f, 288f, 500f)) {
             val grid = grid(count, width, height)
             val name = "$count in $width by $height: $grid"
             assertTrue(name, grid.capacity >= 1 && grid.diameter in 24f..RingGrid.MAX_DIAMETER)
             assertTrue(name, grid.diameter <= width / grid.columns && grid.diameter + (if (grid.hasLabels) 16 else 0) <= height / grid.rows)
             // Large enough to tap, and nobody is left out while there is room.
-            if (height >= 48) assertTrue(name, width / grid.columns >= 48 && height / grid.rows >= 48)
-            if (grid.capacity < count) assertTrue(name, width / (grid.columns + 1) < 48 && height / (grid.rows + 1) < 48)
+            if (height >= 40) assertTrue(name, width / grid.columns >= 40 && height / grid.rows >= 40)
+            if (grid.capacity < count) assertTrue(name, width / (grid.columns + 1) < 40 && height / (grid.rows + 1) < 40)
         }
     }
 
@@ -179,12 +184,12 @@ class WidgetRingsTest {
         assertEquals(names, widget.all(R.id.row).map { it.contentDescription.toString() })
         assertTrue((widget.findViewById<TextView>(R.id.footer)).text.startsWith("Updated"))
         val strip = render(content, SizeF(330f, 72f))
-        assertEquals(names.take(5), strip.all(R.id.row).map { it.contentDescription.toString() })
+        assertEquals(names.take(6), strip.all(R.id.row).map { it.contentDescription.toString() })
         val footer = strip.findViewById<TextView>(R.id.footer)
-        assertEquals("+8", footer.text.toString())
-        assertEquals("8 more", footer.contentDescription)
+        assertEquals("+7", footer.text.toString())
+        assertEquals("7 more", footer.contentDescription)
         for (view in listOf(widget, strip)) assertEquals(View.VISIBLE, view.findViewById<View>(R.id.refresh).visibility)
-        val least = 48 * app.resources.displayMetrics.density - 1
+        val least = 40 * app.resources.displayMetrics.density - 1
         for (cell in strip.all(R.id.row) + widget.all(R.id.row)) assertTrue(cell.width >= least && cell.height >= least)
     }
 
@@ -193,8 +198,8 @@ class WidgetRingsTest {
         fun footer(count: Int, width: Float) = render(ProviderId.entries.take(count).map { content(it, weekly) }, SizeF(width, 110f))
             .findViewById<TextView>(R.id.footer).text.toString()
         assertEquals("10 more", footer(13, 180f))
-        assertTrue(footer(13, 330f).let { it.startsWith("Updated") && it.endsWith("7 more") })
-        assertEquals("1 more", footer(2, 120f))
+        assertTrue(footer(13, 330f).let { it.startsWith("Updated") && it.endsWith("6 more") })
+        assertEquals("1 more", footer(3, 120f))
         assertTrue(footer(1, 120f).startsWith("Updated"))
     }
 
