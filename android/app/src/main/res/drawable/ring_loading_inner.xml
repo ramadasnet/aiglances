@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Like ring_loading_outer, for the inner ring. It starts on the other side and is a little faster, so that they don't look
+     like one. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:name="ring"
+            android:width="48dp"
+            android:height="48dp"
+            android:viewportWidth="100"
+            android:viewportHeight="100">
+            <group
+                android:name="orbit"
+                android:pivotX="50"
+                android:pivotY="50"
+                android:rotation="180">
+                <path
+                    android:name="arc"
+                    android:pathData="M 50,18 A 32,32 0 1,1 50,82 A 32,32 0 1,1 50,18"
+                    android:strokeColor="@android:color/white"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="9"
+                    android:trimPathEnd="0.16"
+                    android:trimPathStart="0" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="arc">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:duration="1350"
+                    android:propertyName="trimPathStart"
+                    android:repeatCount="44"
+                    android:valueFrom="0"
+                    android:valueTo="0.52">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M 0,0 L 0.5,0 C 0.7,0 0.6,1 1,1" />
+                    </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="1350"
+                    android:propertyName="trimPathEnd"
+                    android:repeatCount="44"
+                    android:valueFrom="0.16"
+                    android:valueTo="0.68">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M 0,0 C 0.2,0 0.1,1 0.5,1 L 1,1" />
+                    </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="1350"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="trimPathOffset"
+                    android:repeatCount="44"
+                    android:valueFrom="0"
+                    android:valueTo="0.48" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="orbit">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="3333"
+                android:interpolator="@android:interpolator/linear"
+                android:propertyName="rotation"
+                android:repeatCount="17"
+                android:valueFrom="180"
+                android:valueTo="540" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="ring">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="60000"
+                android:propertyName="alpha"
+                android:valueFrom="1"
+                android:valueTo="0">
+                <aapt:attr name="android:interpolator">
+                    <pathInterpolator android:pathData="M 0,0 L 0.99,0 L 1,1" />
+                </aapt:attr>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

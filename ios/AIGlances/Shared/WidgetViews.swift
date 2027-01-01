@@ -91,7 +91,7 @@ private struct SquareView: View {
                 HStack(spacing: 6) {
                     ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
                     Spacer(minLength: 0)
-                    RefreshButton(content: [item], palette: palette)
+                    if config.showRefresh { RefreshButton(content: [item], palette: palette) }
                 }
             }
             figure(reset: reset)
@@ -185,7 +185,7 @@ private struct BarView: View {
                     Spacer(minLength: 0)
                     StatusLine(item: item, palette: palette, formats: formats)
                 }
-                RefreshButton(content: [item], palette: palette)
+                if config.showRefresh { RefreshButton(content: [item], palette: palette) }
             }
             ForEach(Array(item.meters.prefix(count).sorted { $0.window < $1.window }.enumerated()), id: \.offset) { _, meter in
                 // Spreads the limits over the height that is left.
@@ -200,7 +200,7 @@ private struct BarView: View {
             HStack(spacing: 8) {
                 ProviderName(item: item, palette: palette, avatarStyle: config.avatarStyle)
                 Spacer(minLength: 0)
-                RefreshButton(content: [item], palette: palette)
+                if config.showRefresh { RefreshButton(content: [item], palette: palette) }
             }
             Spacer(minLength: 0)
             Group {
@@ -319,7 +319,7 @@ private struct ListView: View {
         HStack {
             Text(footer(hidden: hidden, status: status)).font(font).lineLimit(1).foregroundStyle(palette.textSecondary.color)
             Spacer(minLength: 0)
-            RefreshButton(content: content, palette: palette)
+            if config.showRefresh { RefreshButton(content: content, palette: palette) }
         }
     }
 

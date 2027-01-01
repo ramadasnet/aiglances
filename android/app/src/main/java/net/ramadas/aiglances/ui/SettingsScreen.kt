@@ -32,8 +32,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -79,6 +83,7 @@ fun SettingsScreen(
     val (connected, disconnected) = sorted.partition { it.id in state.accounts }
     val (own, serverOnly) = disconnected.partition { it.adapter != null }
     val widgets = state.widgets.entries.sortedBy { it.key }
+    var deleting by rememberSaveable { mutableStateOf<Int?>(null) }
 
     Scaffold(
         Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -125,7 +130,7 @@ fun SettingsScreen(
             }
             itemsIndexed(widgets, key = { _, entry -> "widget-${entry.key}" }) { index, (id, config) ->
                 Centered {
-                    WidgetItem(config, groupShape(index, widgets.size)) {
+                    WidgetItem(config, groupShape(index, widgets.size), onDelete = { deleting = id }) {
                         context.startActivity(WidgetEditorActivity.edit(context, id))
                     }
                 }
@@ -162,6 +167,18 @@ fun SettingsScreen(
         }
     }
 
+    deleting?.let { id ->
+        ConfirmDialog(
+            stringResource(R.string.delete_widget_title),
+            stringResource(R.string.delete_widget_text),
+            stringResource(R.string.delete),
+            onConfirm = {
+                deleting = null
+                app.scope.launch { app.deleteWidget(id) }
+            },
+            onDismiss = { deleting = null },
+        )
+    }
     openProvider?.let { id ->
         key(id) {
             ProviderSheet(
@@ -228,7 +245,7 @@ private fun ItemSurface(
 }
 
 @Composable
-private fun WidgetItem(config: WidgetConfig, shape: RoundedCornerShape, onClick: () -> Unit) {
+private fun WidgetItem(config: WidgetConfig, shape: RoundedCornerShape, onDelete: () -> Unit, onClick: () -> Unit) {
     val context = LocalContext.current
     val formats = remember { Formats(context) }
     val title = when (config.providers.size) {
@@ -239,7 +256,7 @@ private fun WidgetItem(config: WidgetConfig, shape: RoundedCornerShape, onClick:
     val theme = stringResource(if (config.theme == WidgetTheme.GLASS) R.string.theme_glass else R.string.theme_material)
     ItemSurface(shape, onClick) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.padding(start = 16.dp, end = 4.dp).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -255,7 +272,12 @@ private fun WidgetItem(config: WidgetConfig, shape: RoundedCornerShape, onClick:
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Chevron()
+            IconButton(onDelete) {
+                Icon(
+                    painterResource(R.drawable.ic_delete), stringResource(R.string.delete_widget, title),
+                    Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

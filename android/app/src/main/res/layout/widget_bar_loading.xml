@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goes over the track of a bar, in place of what is used, while the widget is refreshed. Its tiles end where the bar ends. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bar_loading"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bar_clip"
+    android:clipToOutline="true"
+    android:orientation="horizontal" />

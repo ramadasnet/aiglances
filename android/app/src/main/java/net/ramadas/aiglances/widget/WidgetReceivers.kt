@@ -9,13 +9,17 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.SizeF
 import android.widget.RemoteViews
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import net.ramadas.aiglances.App
 import net.ramadas.aiglances.data.WidgetConfig
 import net.ramadas.aiglances.data.WidgetKind
+import net.ramadas.aiglances.ui.MainActivity
 
 /** Runs [block] after onReceive returned, while the system keeps the process alive for it. */
 private fun BroadcastReceiver.launch(context: Context, block: suspend (App) -> Unit) {
@@ -56,13 +60,43 @@ class ListWidget : UsageWidget(WidgetKind.LIST)
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-        launch(context) { app ->
-            val state = app.store.data.first()
-            val providers = state.widgets[id]?.providers?.filter { it in state.accounts }.orEmpty()
-            if (providers.isEmpty()) return@launch
-            app.updater.update(state, listOf(id), refreshing = true)
-            app.refreshNow(providers, force = true)
+        launch(context) { app -> app.refreshWidget(id) }
+    }
+}
+
+/**
+ * A tap on a widget without a refresh button: a double tap refreshes it, and a single one opens the app. Android lets a
+ * receiver open an activity for some seconds after a tap in the launcher.
+ */
+class TapReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as App
+        val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+        // A first tap may not wait with goAsync: Android holds the second one back until this receiver is done.
+        app.doubleTaps.tap(id, onDouble = { refresh(context, id) }) {
+            val open = Intent(app, MainActivity::class.java).setData(intent.getStringExtra(EXTRA_OPEN)?.toUri())
+            app.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
+    }
+
+    private fun refresh(context: Context, id: Int) = launch(context) { app ->
+        try {
+            app.refreshWidget(id)
+        } finally {
+            withContext(Dispatchers.Main) { app.doubleTaps.finished(id) }
+        }
+    }
+
+    companion object {
+        private const val EXTRA_OPEN = "open"
+
+        /** For a tap on the widget [id] that opens [activity], a [MainActivity], when it stays alone. */
+        fun intent(context: Context, id: Int, activity: Intent): Intent = Intent(context, TapReceiver::class.java)
+            // The data makes the intent of each widget and provider distinct.
+            .setData("aiglances://tap/$id".toUri().buildUpon().appendQueryParameter(EXTRA_OPEN, activity.dataString.orEmpty()).build())
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(EXTRA_OPEN, activity.dataString)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
     }
 }
 

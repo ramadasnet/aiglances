@@ -222,6 +222,7 @@ struct WidgetConfig: Equatable, Sendable {
     var transparency: Int?
     var intervalMinutes = 30
     var showReset = true
+    var showRefresh = true
     var listStyle = ListStyle.standard
     var barColorMode = BarColorMode.usage
     var borderStyle = BorderStyle.standard

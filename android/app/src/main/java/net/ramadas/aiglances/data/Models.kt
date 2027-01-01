@@ -152,6 +152,7 @@ data class WidgetConfig(
     val borderStyle: BorderStyle = BorderStyle.DEFAULT,
     val avatarStyle: AvatarStyle = AvatarStyle.LOGO,
     val logoColorMode: LogoColorMode = LogoColorMode.MONOCHROME,
+    val showRefresh: Boolean = true,
 ) {
     val showsRings: Boolean get() = kind == WidgetKind.LIST && listStyle == ListStyle.RINGS
 
@@ -188,6 +189,9 @@ data class AppState(
 ) {
     /** Whether the figures of [id] are made up. A provider with its own key shows real ones, also during the demo. */
     fun isDemo(id: ProviderId): Boolean = server?.isDemo == true && accounts[id]?.fromServer == true
+
+    /** The widgets that show any of [ids]. */
+    fun widgetsWith(ids: Collection<ProviderId>): Set<Int> = widgets.filterValues { it.providers.any(ids::contains) }.keys
 
     /** What a widget shows before it was set up: the first connected provider, or all of them in a list. */
     fun defaultConfig(kind: WidgetKind): WidgetConfig {

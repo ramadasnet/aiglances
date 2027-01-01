@@ -1,6 +1,7 @@
 package net.ramadas.aiglances.widget
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -30,7 +31,9 @@ class WidgetUpdater(private val app: App) {
             val kind = kindOf(id) ?: return@forEach
             val config = state.widgets[id] ?: state.defaultConfig(kind)
             val content = widgetContent(state, config, app.jobs.isBatterySaver, now)
-            val actions = actions(id, config.kind, content, state)
+            // Without anything to refresh, a double tap would do nothing.
+            val doubleTap = !config.showRefresh && config.providers.any(state.accounts::containsKey)
+            val actions = actions(id, config.kind, content, state, doubleTap)
             // One layout for each size the launcher may use (portrait and landscape), so rotating needs no update.
             manager.updateAppWidget(
                 id,
@@ -49,6 +52,12 @@ class WidgetUpdater(private val app: App) {
         val provider = manager.getAppWidgetInfo(id)?.provider ?: return null
         return WidgetKind.entries.firstOrNull { componentFor(app, it) == provider }
     }
+
+    /**
+     * Deletes the widget from Android, also one that a launcher forgot about. Android lets an app do that with its own
+     * widgets, whichever host they are in, and tells the host to remove what it shows.
+     */
+    fun delete(id: Int) = AppWidgetHost(app, HOST).deleteAppWidgetId(id)
 
     private fun sizes(id: Int, kind: WidgetKind): List<SizeF> {
         val options: Bundle = manager.getAppWidgetOptions(id)
@@ -69,7 +78,7 @@ class WidgetUpdater(private val app: App) {
         ).filter { it.width > 0 && it.height > 0 }.distinct().ifEmpty { listOf(typicalSize(kind)) }
     }
 
-    internal fun actions(id: Int, kind: WidgetKind, content: List<ProviderContent>, state: AppState): WidgetActions {
+    internal fun actions(id: Int, kind: WidgetKind, content: List<ProviderContent>, state: AppState, doubleTap: Boolean = false): WidgetActions {
         val broken = content.firstOrNull { it.status == Status.SIGN_IN || it.status == Status.NOT_CONNECTED }
         val intent = when {
             content.isEmpty() -> WidgetEditorActivity.edit(app, id)
@@ -78,9 +87,11 @@ class WidgetUpdater(private val app: App) {
             broken != null -> MainActivity.intent(app, broken.provider)
             else -> MainActivity.intent(app)
         }
-        return WidgetActions(PendingIntent.getActivity(app, id, intent, FLAGS), refreshIntent(id)) { provider ->
-            PendingIntent.getActivity(app, id, MainActivity.intent(app, provider), FLAGS)
-        }
+        // Only a widget that waits for a second tap takes the longer way.
+        fun tap(activity: Intent) =
+            if (doubleTap) PendingIntent.getBroadcast(app, id, TapReceiver.intent(app, id, activity), FLAGS)
+            else PendingIntent.getActivity(app, id, activity, FLAGS)
+        return WidgetActions(tap(intent), refreshIntent(id)) { provider -> tap(MainActivity.intent(app, provider)) }
     }
 
     private fun refreshIntent(id: Int): PendingIntent {
@@ -93,6 +104,9 @@ class WidgetUpdater(private val app: App) {
     companion object {
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         private const val MAX_SIZES = 4
+
+        /** This app hosts no widgets, so the number means nothing. */
+        private const val HOST = 1
 
         fun componentFor(context: Context, kind: WidgetKind) = ComponentName(
             context,

@@ -51,17 +51,23 @@
     </LinearLayout>
 
     <!-- Never saved: rows share this ID, so a launcher that restarts would restore one row's progress to all of them. -->
-    <ProgressBar
-        android:id="@+id/row_bar"
-        style="@android:style/Widget.ProgressBar.Horizontal"
+    <FrameLayout
+        android:id="@+id/row_bar_box"
         android:layout_width="match_parent"
         android:layout_height="8dp"
-        android:layout_marginTop="6dp"
-        android:max="1000"
-        android:minHeight="8dp"
-        android:progress="680"
-        android:progressDrawable="@drawable/widget_bar"
-        android:saveEnabled="false" />
+        android:layout_marginTop="6dp">
+
+        <ProgressBar
+            android:id="@+id/row_bar"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:max="1000"
+            android:minHeight="8dp"
+            android:progress="680"
+            android:progressDrawable="@drawable/widget_bar"
+            android:saveEnabled="false" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/row_detail_below"

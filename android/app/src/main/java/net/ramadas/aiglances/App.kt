@@ -17,6 +17,7 @@ import net.ramadas.aiglances.data.createStateStore
 import net.ramadas.aiglances.refresh.RefreshJobs
 import net.ramadas.aiglances.refresh.RefreshPolicy
 import net.ramadas.aiglances.refresh.UsageRepository
+import net.ramadas.aiglances.widget.DoubleTaps
 import net.ramadas.aiglances.widget.WidgetUpdater
 
 /** Holds the few objects that live as long as the process. All are created on first use. */
@@ -26,17 +27,20 @@ class App : Application() {
     val credentials: CredentialStore by lazy { KeystoreCredentialStore(this) }
     val jobs by lazy { RefreshJobs(this) }
     val updater by lazy { WidgetUpdater(this) }
+    val doubleTaps by lazy { DoubleTaps() }
     val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = jobs::awaitOnline) }
 
     /** Refreshes [ids] and redraws every widget that shows them. */
     suspend fun refresh(ids: Collection<ProviderId>, force: Boolean = false) {
         if (ids.isEmpty()) return
         val before = store.data.first()
-        usage.refresh(ids, force = force)
+        val outcome = runCatching { usage.refresh(ids, force = force) }
+        // Whatever happened, a widget that says it is being refreshed has to stop saying so.
         val state = store.data.first()
         // An answer from the server is about all of its providers, and can add or remove some.
         val all = ids.any { before.accounts[it]?.fromServer == true }
-        updater.update(state, state.widgets.filterValues { all || it.providers.any(ids::contains) }.keys)
+        updater.update(state, if (all) state.widgets.keys else state.widgetsWith(ids))
+        outcome.getOrThrow()
         if (state.accounts.keys != before.accounts.keys) jobs.update(state)
         if (ids.any { state.usage[it]?.error == UsageError.OFFLINE } && state.widgets.isNotEmpty()) {
             jobs.refreshWhenOnline(force)
@@ -51,15 +55,27 @@ class App : Application() {
         if (!jobs.hasNetwork || !jobs.refreshNow(ids, force)) refresh(ids, force)
     }
 
+    /** Refreshes what the widget [id] shows, which says so until that is done. */
+    suspend fun refreshWidget(id: Int) {
+        val state = store.data.first()
+        val providers = state.widgets[id]?.providers?.filter { it in state.accounts }.orEmpty()
+        if (providers.isEmpty()) return
+        updater.update(state, listOf(id), refreshing = true)
+        refreshNow(providers, force = true)
+    }
+
     /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
     suspend fun refreshAll(force: Boolean = false) {
-        val state = store.data.first()
+        var state = store.data.first()
+        val ids = state.accounts.keys
         // Without any provider from the server, nothing else asks whether it has one now.
         if (state.server != null && state.accounts.values.none { it.fromServer }) {
             usage.refreshServer(force)
             accountsChanged()
+            state = store.data.first()
         }
-        refresh(state.accounts.keys, force)
+        if (force) updater.update(state, state.widgetsWith(ids), refreshing = true)
+        refresh(ids, force)
     }
 
     /** Call after connecting or disconnecting a provider or the server. */
@@ -101,6 +117,13 @@ class App : Application() {
         if (due.isNotEmpty()) scope.launch { refreshNow(due) }
     }
 
+    /** Takes the widget off the home screen as well. */
+    suspend fun deleteWidget(id: Int) {
+        updater.delete(id)
+        removeWidgets(listOf(id))
+    }
+
+    /** For widgets that are gone already. */
     suspend fun removeWidgets(ids: Collection<Int>) {
         jobs.update(store.updateData { it.copy(widgets = it.widgets - ids.toSet()) })
     }

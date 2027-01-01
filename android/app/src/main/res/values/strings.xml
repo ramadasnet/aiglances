@@ -44,6 +44,7 @@
     <string name="sample_monogram">Pr</string>
     <string name="sample_percent">68%</string>
     <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing</string>
     <string name="choose_provider">Choose a provider</string>
     <string name="choose_providers">Choose your providers</string>
     <string name="more_providers">%1$d more</string>
@@ -57,6 +58,10 @@
 
     <!-- Main screen -->
     <string name="section_widgets">Widgets</string>
+    <string name="delete_widget">Delete widget: %1$s</string>
+    <string name="delete_widget_title">Delete this widget?</string>
+    <string name="delete_widget_text">This also takes it off your home screen. If it still shows there afterwards, hold it to remove it.</string>
+    <string name="delete">Delete</string>
     <string name="section_add_widget">Add a widget</string>
     <string name="section_connected">Connected</string>
     <string name="section_server">Companion server</string>
@@ -213,6 +218,9 @@
     <string name="contrast_warning">Text may be hard to read on some wallpapers.</string>
     <string name="setting_interval">Refresh every</string>
     <string name="interval_battery">%1$s while battery saver is on. Tap the widget\'s refresh button to update it sooner.</string>
+    <string name="interval_battery_double_tap">%1$s while battery saver is on. Double-tap the widget to update it sooner.</string>
+    <string name="setting_refresh">Show refresh button</string>
+    <string name="setting_refresh_hint">Without it, double-tap the widget to refresh. A single tap then opens the app a moment later.</string>
     <string name="setting_reset">Show reset time</string>
     <string name="editor_no_provider">Connect a provider first. Your widget will show its usage.</string>
     <string name="editor_connect">Choose a provider</string>

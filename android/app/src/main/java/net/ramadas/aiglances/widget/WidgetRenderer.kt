@@ -11,6 +11,7 @@ import android.view.View
 import android.widget.RemoteViews
 import net.ramadas.aiglances.R
 import net.ramadas.aiglances.data.AvatarStyle
+import net.ramadas.aiglances.data.BarColorMode
 import net.ramadas.aiglances.data.BorderStyle
 import net.ramadas.aiglances.data.ListStyle
 import net.ramadas.aiglances.data.LogoColorMode
@@ -22,6 +23,7 @@ import net.ramadas.aiglances.data.WidgetKind
 import net.ramadas.aiglances.data.WidgetTheme
 import net.ramadas.aiglances.providers.Providers
 import net.ramadas.aiglances.ui.Formats
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -55,14 +57,21 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         }
         val views = RemoteViews(context.packageName, layout)
         views.background(config, palette, size, exactSize)
-        views.refreshButton(palette, refreshing, visible = content.isNotEmpty())
-        when (config.kind) {
-            WidgetKind.SQUARE -> views.square(config, content.firstOrNull(), palette, size)
-            WidgetKind.BAR -> views.bar(config, content.firstOrNull(), palette, size)
+        val hasButton = config.showRefresh && content.isNotEmpty() && !(config.kind == WidgetKind.SQUARE && isSmall(size))
+        views.refreshButton(palette, refreshing, hasButton, hidden = if (layout == R.layout.widget_list) View.INVISIBLE else View.GONE)
+        // Without the button to turn, the rings and bars say that the widget is being refreshed.
+        val loading = refreshing && !hasButton
+        val moves = when (config.kind) {
+            WidgetKind.SQUARE -> {
+                views.square(config, content.firstOrNull(), palette, size)
+                false
+            }
+            WidgetKind.BAR -> views.bar(config, content.firstOrNull(), palette, size, loading)
             WidgetKind.LIST ->
-                if (config.showsRings && content.isNotEmpty()) views.rings(config, content, palette, size, actions)
-                else views.list(config, content, palette, size, actions)
+                if (config.showsRings && content.isNotEmpty()) views.rings(config, content, palette, size, actions, loading)
+                else views.list(config, content, palette, size, actions, loading)
         }
+        views.show(R.id.refreshing, loading && !moves)
         actions?.let {
             views.setOnClickPendingIntent(android.R.id.background, it.open)
             views.setOnClickPendingIntent(R.id.refresh, it.refresh)
@@ -86,20 +95,21 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.border, config.borderStyle == BorderStyle.BLACK)
     }
 
-    private fun RemoteViews.refreshButton(palette: WidgetPalette, refreshing: Boolean, visible: Boolean) {
-        show(R.id.refresh, visible)
+    private fun RemoteViews.refreshButton(palette: WidgetPalette, refreshing: Boolean, visible: Boolean, hidden: Int) {
+        setViewVisibility(R.id.refresh, if (visible) View.VISIBLE else hidden)
         show(R.id.refresh_icon, !refreshing)
         show(R.id.refresh_spinner, refreshing)
         palette.textSecondary.set(this, R.id.refresh_icon, "setColorFilter")
-        palette.textSecondary.setList(this, R.id.refresh_spinner, "setIndeterminateTintList")
+        for (id in listOf(R.id.refresh_spinner, R.id.refreshing)) palette.textSecondary.setList(this, id, "setIndeterminateTintList")
     }
+
+    private fun isSmall(size: SizeF) = size.height < SMALL_SQUARE || size.width < SMALL_SQUARE
 
     private fun RemoteViews.square(config: WidgetConfig, item: ProviderContent?, palette: WidgetPalette, size: SizeF) {
         val meter = item?.main
         val status = item?.let(formats::status)
-        val small = size.height < SMALL_SQUARE || size.width < SMALL_SQUARE
+        val small = isSmall(size)
         show(R.id.header, item != null && !small)
-        if (small) show(R.id.refresh, false)
         if (item != null) {
             badge(item, palette, config)
             text(R.id.name, Providers[item.provider].name, palette.text)
@@ -147,30 +157,33 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         setContentDescription(android.R.id.background, describe(item, detail))
     }
 
-    private fun RemoteViews.bar(config: WidgetConfig, item: ProviderContent?, palette: WidgetPalette, size: SizeF) {
+    /** Returns whether anything moves while it is [loading], like [list] and [rings]. */
+    private fun RemoteViews.bar(config: WidgetConfig, item: ProviderContent?, palette: WidgetPalette, size: SizeF, loading: Boolean): Boolean {
         removeAllViews(R.id.rows)
         if (item == null) {
             addView(R.id.rows, messageRow(context.getString(R.string.choose_provider), palette))
-            return
+            return false
         }
-        val width = size.width - PADDING - TOUCH_TARGET
+        val end = if (config.showRefresh) TOUCH_TARGET else PADDING
+        setViewLayoutMargin(R.id.content, RemoteViews.MARGIN_END, if (config.showRefresh) 0f else PADDING, TypedValue.COMPLEX_UNIT_DIP)
+        val width = size.width - PADDING - end
         // Room for a header and at least two limits; otherwise only the main one.
         val fits = ((size.height - 2 * BAR_PADDING - HEADER_HEIGHT) / rowHeight(hasBar = true)).toInt()
         val expanded = fits >= 2 && item.meters.size >= 2
         show(R.id.header, expanded)
+        val meters = if (expanded) item.meters.take(fits).sortedBy { it.window } else listOfNotNull(item.main)
         if (expanded) {
             badge(item, palette, config)
             val name = Providers[item.provider].name
             val title = if (item.isDemo) context.getString(R.string.name_demo, name) else name
             text(R.id.name, if (textWidth(title, 14f, bold = true) <= width - BADGE) title else name, palette.text)
-            item.meters.take(fits).sortedBy { it.window }.forEach { meter ->
-                addView(R.id.rows, meterRow(config, item, meter, palette, width, Row.LIMIT))
-            }
+            meters.forEach { addView(R.id.rows, meterRow(config, item, it, palette, width, Row.LIMIT, loading)) }
         } else {
             val tall = size.height >= TALL_BAR * context.resources.configuration.fontScale
-            addView(R.id.rows, meterRow(config, item, item.main, palette, width, if (tall) Row.TALL else Row.PROVIDER))
+            addView(R.id.rows, meterRow(config, item, item.main, palette, width, if (tall) Row.TALL else Row.PROVIDER, loading))
         }
         setContentDescription(android.R.id.background, describe(item, null))
+        return loading && item.canLoad && meters.any { it.percent != null }
     }
 
     private fun RemoteViews.list(
@@ -179,32 +192,49 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         palette: WidgetPalette,
         size: SizeF,
         actions: WidgetActions?,
-    ) {
+        loading: Boolean,
+    ): Boolean {
         removeAllViews(R.id.rows)
         val strip = isStrip(config, size)
         // With large text even one default row can be too high for a strip.
         val compact = config.listStyle == ListStyle.COMPACT || strip && rowHeight(hasBar = true) > size.height - 2 * BAR_PADDING
-        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
         var height = if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
         val fits = content.takeWhile {
             height += if (compact) maxOf(COMPACT_BADGE_SIZE, 18f * context.resources.configuration.fontScale) + 4
                 else rowHeight(hasBar = it.main?.percent != null)
             height <= size.height
         }.size.coerceAtLeast(1)
+        val side = strip && hasSide(config, content, hidden = content.size - fits)
+        if (strip) side(config, side)
+        val width = size.width - PADDING - if (side) TOUCH_TARGET else PADDING
         content.take(fits).forEach {
-            val row = if (compact) compactRow(config, it, palette, width)
-                else meterRow(config, it, it.main, palette, width, Row.PROVIDER)
+            val row = if (compact) compactRow(config, it, palette, width, loading)
+                else meterRow(config, it, it.main, palette, width, Row.PROVIDER, loading)
             actions?.let { taps -> row.setOnClickPendingIntent(R.id.row, taps.openProvider(it.provider)) }
             addView(R.id.rows, row)
         }
         if (content.isEmpty()) addView(R.id.rows, messageRow(context.getString(R.string.choose_providers), palette))
 
         footer(content, content.size - fits, palette, size, strip)
+        return loading && content.take(fits).any { if (compact) it.movesInCompactRow(width) else it.canLoad && it.main?.percent != null }
     }
 
     /** A list too low for a row above its footer. It keeps the refresh button beside the row, and leaves out the time. */
     private fun isStrip(config: WidgetConfig, size: SizeF): Boolean =
         size.height < if (config.showsRings) RING_STRIP else LIST_STRIP
+
+    /** Whether a strip needs the column at its end, for the button or for what [footer] says there. */
+    private fun hasSide(config: WidgetConfig, content: List<ProviderContent>, hidden: Int) =
+        config.showRefresh || hidden > 0 || content.any { it.isDemo }
+
+    /** Without its column, a strip ends with the same padding as it starts with. Without the button, the footer is on its own. */
+    private fun RemoteViews.side(config: WidgetConfig, visible: Boolean) {
+        show(R.id.side, visible)
+        fun margin(id: Int, type: Int, value: Float) = setViewLayoutMargin(id, type, value, TypedValue.COMPLEX_UNIT_DIP)
+        margin(R.id.rows, RemoteViews.MARGIN_END, if (visible) 0f else PADDING)
+        margin(R.id.footer, RemoteViews.MARGIN_TOP, if (config.showRefresh) BELOW_BUTTON else 0f)
+        margin(R.id.footer, RemoteViews.MARGIN_END, if (config.showRefresh) 0f else PADDING)
+    }
 
     private fun RemoteViews.footer(content: List<ProviderContent>, hidden: Int, palette: WidgetPalette, size: SizeF, strip: Boolean, status: String? = null) {
         // The oldest reading, so that the time holds for every row.
@@ -234,19 +264,25 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         palette: WidgetPalette,
         size: SizeF,
         actions: WidgetActions?,
-    ) {
+        loading: Boolean,
+    ): Boolean {
         removeAllViews(R.id.rows)
         val strip = isStrip(config, size)
-        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
         val height = size.height - if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
         val label = (RING_LABEL_HEIGHT * context.resources.configuration.fontScale).takeUnless { strip }
-        val grid = RingGrid.of(content.size, width, height, label)
+        fun width(side: Boolean) = size.width - PADDING - if (side) TOUCH_TARGET else PADDING
+        fun grid(side: Boolean) = RingGrid.of(content.size, width(side), height, label)
+        // A strip that can't show all needs room to say so.
+        val side = strip && (hasSide(config, content, hidden = 0) || grid(side = false).capacity < content.size)
+        if (strip) side(config, side)
+        val width = width(side)
+        val grid = grid(side)
         content.take(grid.capacity).chunked(grid.columns).forEach { items ->
             val row = RemoteViews(context.packageName, R.layout.widget_ring_row)
             // A last row with fewer keeps to the columns above it.
             row.setFloat(R.id.ring_row, "setWeightSum", grid.columns.toFloat())
             for (item in items) {
-                val cell = ring(config, item, palette, grid, width / grid.columns)
+                val cell = ring(config, item, palette, grid, width / grid.columns, loading && item.canLoad)
                 actions?.let { cell.setOnClickPendingIntent(R.id.row, it.openProvider(item.provider)) }
                 row.addView(R.id.ring_row, cell)
             }
@@ -255,9 +291,17 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         // No ring has room for words. When none is up to date, the footer says why.
         val status = (content.filter { it.meters.isNotEmpty() }.ifEmpty { content }).minByOrNull { it.fetchedAt }?.let(formats::status)
         footer(content, content.size - grid.capacity, palette, size, strip, status)
+        return loading && content.take(grid.capacity).any { it.canLoad }
     }
 
-    private fun ring(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, grid: RingGrid, width: Float) =
+    private fun ring(
+        config: WidgetConfig,
+        item: ProviderContent,
+        palette: WidgetPalette,
+        grid: RingGrid,
+        width: Float,
+        loading: Boolean,
+    ) =
         RemoteViews(context.packageName, R.layout.widget_ring).apply {
             val diameter = grid.diameter
             val rings = item.rings
@@ -265,6 +309,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             size(R.id.ring, diameter)
 
             val mark = when {
+                loading -> null
                 item.needsAttention -> R.drawable.ic_ring_alert
                 item.status == Status.STALE || item.status == Status.OFFLINE -> R.drawable.ic_ring_old
                 else -> null
@@ -284,18 +329,28 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             }
 
             // An amount has no limit, so it gets no ring: an empty one would say that nothing was used.
-            if (amount == null) {
+            // One that moves says nothing about an amount, though.
+            if (amount == null || loading) {
                 setImageViewBitmap(R.id.ring_track, ringMasks.tracks(diameter, rings.size.coerceAtLeast(1), mark != null))
                 // A tint, because a color filter would show a translucent color over black.
                 palette.track.setList(this, R.id.ring_track, "setImageTintList")
             }
-            rings.forEachIndexed { index, meter ->
-                val isInner = rings.size == 2 && index == 0
-                val id = if (isInner) R.id.ring_inner else R.id.ring_outer
-                val percent = meter.percent!!
-                if (percent > 0) {
-                    setImageViewBitmap(id, ringMasks.used(diameter, percent, isInner, mark != null))
-                    palette.barColor(percent, item.provider, config).setList(this, id, "setImageTintList")
+            if (loading) {
+                addView(R.id.ring, RemoteViews(context.packageName, R.layout.widget_ring_loading))
+                loadingColor(config, item, rings.lastOrNull(), palette).setList(this, R.id.ring_outer_loading, "setIndeterminateTintList")
+                if (rings.size == 2) {
+                    show(R.id.ring_inner_loading, true)
+                    loadingColor(config, item, rings.first(), palette).setList(this, R.id.ring_inner_loading, "setIndeterminateTintList")
+                }
+            } else {
+                rings.forEachIndexed { index, meter ->
+                    val isInner = rings.size == 2 && index == 0
+                    val id = if (isInner) R.id.ring_inner else R.id.ring_outer
+                    val percent = meter.percent!!
+                    if (percent > 0) {
+                        setImageViewBitmap(id, ringMasks.used(diameter, percent, isInner, mark != null))
+                        palette.barColor(percent, item.provider, config).setList(this, id, "setImageTintList")
+                    }
                 }
             }
 
@@ -306,7 +361,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             show(R.id.ring_label, grid.hasLabels)
             if (grid.hasLabels) {
                 text(R.id.ring_label, values.firstOrNull { textWidth(it, 11f, bold = true) <= width - 6 }.orEmpty(), palette.text)
-            } else if (amount != null) {
+            } else if (amount != null && !loading) {
                 val textSize = diameter * RING_VALUE
                 val value = values.firstOrNull { textWidth(it, textSize / context.resources.configuration.fontScale, bold = true) <= diameter }
                 if (value != null) {
@@ -360,6 +415,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         palette: WidgetPalette,
         width: Float,
         style: Row,
+        loading: Boolean,
     ) = RemoteViews(context.packageName, R.layout.widget_row).apply {
         val label = meter?.let(formats::label)
         val value = meter?.let(formats::value).orEmpty()
@@ -395,19 +451,21 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         text(R.id.row_detail_below, detail, color)
         show(R.id.row_detail_below, below)
         text(R.id.row_value, value, palette.text)
-        show(R.id.row_bar, percent != null)
-        if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
+        show(R.id.row_bar_box, percent != null)
+        if (percent != null) {
+            val color = palette.barColor(percent, item.provider, config)
+            if (loading && item.canLoad) loadingBar(color, palette.track, width) else progress(percent, color, palette.track)
+        }
         setContentDescription(R.id.row, describe(item, details.first(), meter))
     }
 
-    private fun compactRow(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, width: Float) =
+    private fun compactRow(config: WidgetConfig, item: ProviderContent, palette: WidgetPalette, width: Float, loading: Boolean) =
         RemoteViews(context.packageName, R.layout.widget_row_compact).apply {
             badge(item, palette, config)
             val meter = item.main
             val percent = meter?.percent
             val status = formats.status(item)
-            val value = meter?.takeIf { percent == null }?.let(formats::value)
-            val statusOrValue = listOfNotNull(value, status).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+            val statusOrValue = statusOrValue(item)
             val resetSlot = percent != null && statusOrValue == null && config.showReset
             val detail = if (resetSlot) meter?.let(formats::resetDuration) else statusOrValue
             if (resetSlot) {
@@ -425,13 +483,24 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
                 text(R.id.row_detail, detail, if (item.needsAttention) palette.high else palette.textSecondary)
             }
             show(R.id.row_window, percent != null)
-            setViewVisibility(R.id.row_bar, if (percent == null) View.INVISIBLE else View.VISIBLE)
-            if (meter != null && percent != null) {
-                text(R.id.row_window, formats.windowShort(meter.window), palette.textSecondary)
-                progress(percent, palette.barColor(percent, item.provider, config), palette.track)
-            }
+            if (meter != null && percent != null) text(R.id.row_window, formats.windowShort(meter.window), palette.textSecondary)
+            val moves = loading && item.movesInCompactRow(width)
+            setViewVisibility(R.id.row_bar_box, if (percent == null && !moves) View.INVISIBLE else View.VISIBLE)
+            if (moves) loadingBar(loadingColor(config, item, meter, palette), palette.track, width)
+            else if (percent != null) progress(percent, palette.barColor(percent, item.provider, config), palette.track)
             setContentDescription(R.id.row, describe(item, status, meter))
         }
+
+    private fun statusOrValue(item: ProviderContent): String? {
+        val value = item.main?.takeIf { it.percent == null }?.let(formats::value)
+        return listOfNotNull(value, formats.status(item)).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    /** An amount has no bar, but leaves room for one that moves, unless its text is long. */
+    private fun ProviderContent.movesInCompactRow(width: Float): Boolean {
+        val text = statusOrValue(this)?.let { textWidth(it, 12f) } ?: 0f
+        return canLoad && (main?.percent != null || width - COMPACT_BADGE_SIZE - 16f - text >= MIN_LOADING)
+    }
 
     /** The name of the limit. In the demo it also says so, if need be without what the limit covers. */
     private fun label(item: ProviderContent, meter: Meter, room: Float, before: String = ""): String {
@@ -456,7 +525,7 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
     private fun messageRow(message: String, palette: WidgetPalette) =
         RemoteViews(context.packageName, R.layout.widget_row).apply {
             show(R.id.badge, false)
-            show(R.id.row_bar, false)
+            show(R.id.row_bar_box, false)
             text(R.id.row_name, message, palette.text)
             text(R.id.row_detail, "", palette.textSecondary)
             text(R.id.row_value, "", palette.text)
@@ -484,6 +553,25 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         track.setList(this, R.id.row_bar, "setProgressBackgroundTintList")
     }
 
+    /** Pieces that move along an empty bar, which is [width] wide at most. */
+    private fun RemoteViews.loadingBar(color: WidgetColor, track: WidgetColor, width: Float) {
+        progress(0.0, color, track)
+        val bar = RemoteViews(context.packageName, R.layout.widget_bar_loading)
+        repeat(ceil(width / LOADING_TILE).toInt().coerceAtLeast(1)) {
+            val tile = RemoteViews(context.packageName, R.layout.widget_bar_tile)
+            color.setList(tile, R.id.bar_tile, "setIndeterminateTintList")
+            bar.addView(R.id.bar_loading, tile)
+        }
+        addView(R.id.row_bar_box, bar)
+    }
+
+    /** The color [meter] has anyway. An amount has none of its own. */
+    private fun loadingColor(config: WidgetConfig, item: ProviderContent, meter: Meter?, palette: WidgetPalette): WidgetColor {
+        val percent = meter?.percent
+        return if (percent == null && config.barColorMode != BarColorMode.PROVIDER) palette.textSecondary
+            else palette.barColor(percent ?: 0.0, item.provider, config)
+    }
+
     private fun RemoteViews.text(id: Int, value: String, color: WidgetColor) {
         setTextViewText(id, value)
         color.set(this, id, "setTextColor")
@@ -503,6 +591,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
     private val ProviderContent.needsAttention
         get() = status == Status.SIGN_IN || status == Status.FAILED || status == Status.NOT_CONNECTED
+
+    /** Whether a refresh asks for it. */
+    private val ProviderContent.canLoad get() = status != Status.NOT_CONNECTED
 
     /** Texts grow with the system font size; badges, bars and gaps don't. */
     private fun rowHeight(hasBar: Boolean): Float =
@@ -525,6 +616,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         const val TALL_BAR = 88f
         const val TOUCH_TARGET = 48f
 
+        /** The same as in the strip's layout. */
+        const val BELOW_BUTTON = -13f
+
         /** Below these heights a list is a strip. */
         const val LIST_STRIP = 90f
         const val RING_STRIP = 100f
@@ -541,6 +635,12 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
 
         /** Less than this is only a few letters and dots. */
         const val MIN_DETAIL = 36f
+
+        /** The width of a tile in its layout. */
+        const val LOADING_TILE = 400f
+
+        /** Too short for anything to move in. */
+        const val MIN_LOADING = 48f
 
         /** A badge and the gap after it. */
         const val BADGE = 32f

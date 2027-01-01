@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The outer ring while a widget is refreshed, as thick and as wide as RingMasks draws it. Like ic_refreshing, it ends by
+     itself after a minute. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:name="ring"
+            android:width="48dp"
+            android:height="48dp"
+            android:viewportWidth="100"
+            android:viewportHeight="100">
+            <group
+                android:name="orbit"
+                android:pivotX="50"
+                android:pivotY="50">
+                <path
+                    android:name="arc"
+                    android:pathData="M 50,4.5 A 45.5,45.5 0 1,1 50,95.5 A 45.5,45.5 0 1,1 50,4.5"
+                    android:strokeColor="@android:color/white"
+                    android:strokeLineCap="round"
+                    android:strokeWidth="9"
+                    android:trimPathEnd="0.16"
+                    android:trimPathStart="0" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <target android:name="arc">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:duration="1600"
+                    android:propertyName="trimPathStart"
+                    android:repeatCount="37"
+                    android:valueFrom="0"
+                    android:valueTo="0.55">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M 0,0 L 0.5,0 C 0.7,0 0.6,1 1,1" />
+                    </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="1600"
+                    android:propertyName="trimPathEnd"
+                    android:repeatCount="37"
+                    android:valueFrom="0.16"
+                    android:valueTo="0.71">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator android:pathData="M 0,0 C 0.2,0 0.1,1 0.5,1 L 1,1" />
+                    </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="1600"
+                    android:interpolator="@android:interpolator/linear"
+                    android:propertyName="trimPathOffset"
+                    android:repeatCount="37"
+                    android:valueFrom="0"
+                    android:valueTo="0.45" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <target android:name="orbit">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="4000"
+                android:interpolator="@android:interpolator/linear"
+                android:propertyName="rotation"
+                android:repeatCount="14"
+                android:valueFrom="0"
+                android:valueTo="360" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="ring">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="60000"
+                android:propertyName="alpha"
+                android:valueFrom="1"
+                android:valueTo="0">
+                <aapt:attr name="android:interpolator">
+                    <pathInterpolator android:pathData="M 0,0 L 0.99,0 L 1,1" />
+                </aapt:attr>
+            </objectAnimator>
+        </aapt:attr>
+    </target>
+</animated-vector>

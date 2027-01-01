@@ -256,7 +256,8 @@ private fun Settings(
         TransparencySetting(config, onChange)
         IntervalSetting(config, onChange)
         // Rings have no room for it: the provider's details have the reset times.
-        if (!config.showsRings) ResetSetting(config, onChange)
+        if (!config.showsRings) SwitchSetting(R.string.setting_reset, config.showReset) { onChange(config.copy(showReset = it)) }
+        SwitchSetting(R.string.setting_refresh, config.showRefresh, R.string.setting_refresh_hint) { onChange(config.copy(showRefresh = it)) }
     }
 }
 
@@ -503,7 +504,7 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
         }
         Text(
             stringResource(
-                R.string.interval_battery,
+                if (config.showRefresh) R.string.interval_battery else R.string.interval_battery_double_tap,
                 formats.interval(RefreshPolicy.effectiveMinutes(config.intervalMinutes, batterySaver = true)),
             ),
             style = MaterialTheme.typography.bodySmall,
@@ -513,15 +514,20 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
 }
 
 @Composable
-private fun ResetSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Unit) {
+private fun SwitchSetting(title: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .padding(top = 12.dp)
-            .toggleable(config.showReset, role = Role.Switch) { onChange(config.copy(showReset = it)) }
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.setting_reset), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Switch(config.showReset, onCheckedChange = null)
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            hint?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked, onCheckedChange = null)
     }
 }
