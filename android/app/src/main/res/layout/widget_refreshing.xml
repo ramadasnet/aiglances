@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Turns while a widget without its refresh button is refreshed. It lies over the widget, so that nothing moves for it. -->
+<ProgressBar xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/refreshing"
+    android:layout_width="14dp"
+    android:layout_height="14dp"
+    android:contentDescription="@string/refreshing"
+    android:indeterminateDrawable="@drawable/ic_refreshing_once"
+    android:indeterminateOnly="true"
+    android:visibility="gone" />

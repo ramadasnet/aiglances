@@ -256,7 +256,8 @@ private fun Settings(
         TransparencySetting(config, onChange)
         IntervalSetting(config, onChange)
         // Rings have no room for it: the provider's details have the reset times.
-        if (!config.showsRings) ResetSetting(config, onChange)
+        if (!config.showsRings) SwitchSetting(R.string.setting_reset, config.showReset) { onChange(config.copy(showReset = it)) }
+        SwitchSetting(R.string.setting_refresh, config.showRefresh) { onChange(config.copy(showRefresh = it)) }
     }
 }
 
@@ -503,7 +504,7 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
         }
         Text(
             stringResource(
-                R.string.interval_battery,
+                if (config.showRefresh) R.string.interval_battery else R.string.interval_battery_app,
                 formats.interval(RefreshPolicy.effectiveMinutes(config.intervalMinutes, batterySaver = true)),
             ),
             style = MaterialTheme.typography.bodySmall,
@@ -513,15 +514,15 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
 }
 
 @Composable
-private fun ResetSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Unit) {
+private fun SwitchSetting(title: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .padding(top = 12.dp)
-            .toggleable(config.showReset, role = Role.Switch) { onChange(config.copy(showReset = it)) }
+            .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.setting_reset), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        Switch(config.showReset, onCheckedChange = null)
+        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Switch(checked, onCheckedChange = null)
     }
 }

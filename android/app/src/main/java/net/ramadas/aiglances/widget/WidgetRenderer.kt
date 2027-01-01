@@ -55,7 +55,8 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         }
         val views = RemoteViews(context.packageName, layout)
         views.background(config, palette, size, exactSize)
-        views.refreshButton(palette, refreshing, visible = content.isNotEmpty())
+        val hasButton = config.showRefresh && content.isNotEmpty() && !(config.kind == WidgetKind.SQUARE && isSmall(size))
+        views.refreshButton(palette, refreshing, hasButton, hidden = if (layout == R.layout.widget_list) View.INVISIBLE else View.GONE)
         when (config.kind) {
             WidgetKind.SQUARE -> views.square(config, content.firstOrNull(), palette, size)
             WidgetKind.BAR -> views.bar(config, content.firstOrNull(), palette, size)
@@ -86,20 +87,22 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         show(R.id.border, config.borderStyle == BorderStyle.BLACK)
     }
 
-    private fun RemoteViews.refreshButton(palette: WidgetPalette, refreshing: Boolean, visible: Boolean) {
-        show(R.id.refresh, visible)
+    private fun RemoteViews.refreshButton(palette: WidgetPalette, refreshing: Boolean, visible: Boolean, hidden: Int) {
+        setViewVisibility(R.id.refresh, if (visible) View.VISIBLE else hidden)
         show(R.id.refresh_icon, !refreshing)
         show(R.id.refresh_spinner, refreshing)
+        show(R.id.refreshing, refreshing && !visible)
         palette.textSecondary.set(this, R.id.refresh_icon, "setColorFilter")
-        palette.textSecondary.setList(this, R.id.refresh_spinner, "setIndeterminateTintList")
+        for (id in listOf(R.id.refresh_spinner, R.id.refreshing)) palette.textSecondary.setList(this, id, "setIndeterminateTintList")
     }
+
+    private fun isSmall(size: SizeF) = size.height < SMALL_SQUARE || size.width < SMALL_SQUARE
 
     private fun RemoteViews.square(config: WidgetConfig, item: ProviderContent?, palette: WidgetPalette, size: SizeF) {
         val meter = item?.main
         val status = item?.let(formats::status)
-        val small = size.height < SMALL_SQUARE || size.width < SMALL_SQUARE
+        val small = isSmall(size)
         show(R.id.header, item != null && !small)
-        if (small) show(R.id.refresh, false)
         if (item != null) {
             badge(item, palette, config)
             text(R.id.name, Providers[item.provider].name, palette.text)
@@ -153,7 +156,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
             addView(R.id.rows, messageRow(context.getString(R.string.choose_provider), palette))
             return
         }
-        val width = size.width - PADDING - TOUCH_TARGET
+        val end = if (config.showRefresh) TOUCH_TARGET else PADDING
+        setViewLayoutMargin(R.id.content, RemoteViews.MARGIN_END, if (config.showRefresh) 0f else PADDING, TypedValue.COMPLEX_UNIT_DIP)
+        val width = size.width - PADDING - end
         // Room for a header and at least two limits; otherwise only the main one.
         val fits = ((size.height - 2 * BAR_PADDING - HEADER_HEIGHT) / rowHeight(hasBar = true)).toInt()
         val expanded = fits >= 2 && item.meters.size >= 2
@@ -184,13 +189,15 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         val strip = isStrip(config, size)
         // With large text even one default row can be too high for a strip.
         val compact = config.listStyle == ListStyle.COMPACT || strip && rowHeight(hasBar = true) > size.height - 2 * BAR_PADDING
-        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
         var height = if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
         val fits = content.takeWhile {
             height += if (compact) maxOf(COMPACT_BADGE_SIZE, 18f * context.resources.configuration.fontScale) + 4
                 else rowHeight(hasBar = it.main?.percent != null)
             height <= size.height
         }.size.coerceAtLeast(1)
+        val side = strip && hasSide(config, content, hidden = content.size - fits)
+        if (strip) side(config, side)
+        val width = size.width - PADDING - if (side) TOUCH_TARGET else PADDING
         content.take(fits).forEach {
             val row = if (compact) compactRow(config, it, palette, width)
                 else meterRow(config, it, it.main, palette, width, Row.PROVIDER)
@@ -205,6 +212,19 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
     /** A list too low for a row above its footer. It keeps the refresh button beside the row, and leaves out the time. */
     private fun isStrip(config: WidgetConfig, size: SizeF): Boolean =
         size.height < if (config.showsRings) RING_STRIP else LIST_STRIP
+
+    /** Whether a strip needs the column at its end, for the button or for what [footer] says there. */
+    private fun hasSide(config: WidgetConfig, content: List<ProviderContent>, hidden: Int) =
+        config.showRefresh || hidden > 0 || content.any { it.isDemo }
+
+    /** Without its column, a strip ends with the same padding as it starts with. Without the button, the footer is on its own. */
+    private fun RemoteViews.side(config: WidgetConfig, visible: Boolean) {
+        show(R.id.side, visible)
+        fun margin(id: Int, type: Int, value: Float) = setViewLayoutMargin(id, type, value, TypedValue.COMPLEX_UNIT_DIP)
+        margin(R.id.rows, RemoteViews.MARGIN_END, if (visible) 0f else PADDING)
+        margin(R.id.footer, RemoteViews.MARGIN_TOP, if (config.showRefresh) BELOW_BUTTON else 0f)
+        margin(R.id.footer, RemoteViews.MARGIN_END, if (config.showRefresh) 0f else PADDING)
+    }
 
     private fun RemoteViews.footer(content: List<ProviderContent>, hidden: Int, palette: WidgetPalette, size: SizeF, strip: Boolean, status: String? = null) {
         // The oldest reading, so that the time holds for every row.
@@ -237,10 +257,15 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
     ) {
         removeAllViews(R.id.rows)
         val strip = isStrip(config, size)
-        val width = size.width - PADDING - if (strip) TOUCH_TARGET else PADDING
         val height = size.height - if (strip) 2 * BAR_PADDING else PADDING + FOOTER_HEIGHT
         val label = (RING_LABEL_HEIGHT * context.resources.configuration.fontScale).takeUnless { strip }
-        val grid = RingGrid.of(content.size, width, height, label)
+        fun width(side: Boolean) = size.width - PADDING - if (side) TOUCH_TARGET else PADDING
+        fun grid(side: Boolean) = RingGrid.of(content.size, width(side), height, label)
+        // A strip that can't show all needs room to say so.
+        val side = strip && (hasSide(config, content, hidden = 0) || grid(side = false).capacity < content.size)
+        if (strip) side(config, side)
+        val width = width(side)
+        val grid = grid(side)
         content.take(grid.capacity).chunked(grid.columns).forEach { items ->
             val row = RemoteViews(context.packageName, R.layout.widget_ring_row)
             // A last row with fewer keeps to the columns above it.
@@ -524,6 +549,9 @@ class WidgetRenderer(private val context: Context, now: Long = System.currentTim
         const val SMALL_SQUARE = 120f
         const val TALL_BAR = 88f
         const val TOUCH_TARGET = 48f
+
+        /** The same as in the strip's layout. */
+        const val BELOW_BUTTON = -13f
 
         /** Below these heights a list is a strip. */
         const val LIST_STRIP = 90f

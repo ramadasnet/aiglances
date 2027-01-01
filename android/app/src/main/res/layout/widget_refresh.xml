@@ -19,6 +19,7 @@
         android:layout_width="18dp"
         android:layout_height="18dp"
         android:layout_gravity="center"
+        android:indeterminateDrawable="@drawable/ic_refreshing"
         android:indeterminateOnly="true"
         android:visibility="gone" />
 </FrameLayout>

@@ -32,11 +32,13 @@ class App : Application() {
     suspend fun refresh(ids: Collection<ProviderId>, force: Boolean = false) {
         if (ids.isEmpty()) return
         val before = store.data.first()
-        usage.refresh(ids, force = force)
+        val outcome = runCatching { usage.refresh(ids, force = force) }
+        // Whatever happened, a widget that says it is being refreshed has to stop saying so.
         val state = store.data.first()
         // An answer from the server is about all of its providers, and can add or remove some.
         val all = ids.any { before.accounts[it]?.fromServer == true }
-        updater.update(state, state.widgets.filterValues { all || it.providers.any(ids::contains) }.keys)
+        updater.update(state, if (all) state.widgets.keys else state.widgetsWith(ids))
+        outcome.getOrThrow()
         if (state.accounts.keys != before.accounts.keys) jobs.update(state)
         if (ids.any { state.usage[it]?.error == UsageError.OFFLINE } && state.widgets.isNotEmpty()) {
             jobs.refreshWhenOnline(force)
@@ -54,6 +56,7 @@ class App : Application() {
     /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
     suspend fun refreshAll(force: Boolean = false) {
         val state = store.data.first()
+        if (force) updater.update(state, state.widgetsWith(state.accounts.keys), refreshing = true)
         // Without any provider from the server, nothing else asks whether it has one now.
         if (state.server != null && state.accounts.values.none { it.fromServer }) {
             usage.refreshServer(force)

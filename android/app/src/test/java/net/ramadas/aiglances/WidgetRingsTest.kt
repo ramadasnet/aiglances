@@ -193,6 +193,33 @@ class WidgetRingsTest {
         for (cell in strip.all(R.id.row) + widget.all(R.id.row)) assertTrue(cell.width >= least && cell.height >= least)
     }
 
+    /** Four of a phone's five columns are about 264 to 300dp wide. */
+    @Test
+    fun `five logos fit in a strip where four did, and without the button they are larger`() {
+        fun strip(count: Int, width: Float, showRefresh: Boolean, isDemo: Boolean = false) = render(
+            ProviderId.entries.take(count).map { content(it, fiveHour, weekly).copy(isDemo = isDemo) },
+            SizeF(width, 72f), config.copy(showRefresh = showRefresh),
+        )
+        fun View.diameter() = all(R.id.ring).first().width / app.resources.displayMetrics.density
+        for (width in listOf(264f, 280f, 300f)) for (showRefresh in listOf(true, false)) {
+            val strip = strip(5, width, showRefresh)
+            assertEquals("$width $showRefresh", 5, strip.all(R.id.row).size)
+            assertEquals(if (showRefresh) View.VISIBLE else View.GONE, strip.findViewById<View>(R.id.side).visibility)
+        }
+        assertEquals(36f, strip(5, 264f, showRefresh = true).diameter(), 0.5f)
+        assertEquals(42f, strip(5, 264f, showRefresh = false).diameter(), 0.5f)
+        // The same space at both ends.
+        val row = strip(5, 264f, showRefresh = false).findViewById<View>(R.id.rows)
+        assertEquals(236f, row.width / app.resources.displayMetrics.density, 0.5f)
+        // What can't be left out keeps its place.
+        for ((strip, text) in listOf(strip(9, 264f, showRefresh = false) to "+4", strip(5, 264f, showRefresh = false, isDemo = true) to "Demo")) {
+            assertEquals(5, strip.all(R.id.row).size)
+            val footer = strip.findViewById<TextView>(R.id.footer)
+            assertEquals(text, footer.text.toString())
+            assertTrue(strip.findViewById<View>(R.id.side).visibility == View.VISIBLE && footer.width > 0)
+        }
+    }
+
     @Test
     fun `a narrow footer keeps the number of missing logos, and a time on its own`() {
         fun footer(count: Int, width: Float) = render(ProviderId.entries.take(count).map { content(it, weekly) }, SizeF(width, 110f))
