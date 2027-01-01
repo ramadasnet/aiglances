@@ -124,13 +124,18 @@ fun SecretField(label: String, value: String, onChange: (String) -> Unit, failur
 }
 
 @Composable
-fun DisconnectDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun DisconnectDialog(title: String, text: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    ConfirmDialog(title, text, stringResource(R.string.disconnect), onConfirm, onDismiss)
+
+/** Asks before [action], which can't be undone. */
+@Composable
+fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onConfirm) { Text(stringResource(R.string.disconnect), color = MaterialTheme.colorScheme.error) }
+            TextButton(onConfirm) { Text(action, color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

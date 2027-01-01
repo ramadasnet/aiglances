@@ -107,4 +107,13 @@ class WidgetRefreshingTest {
         withTimeout(8_000) { while (app.store.data.first().usage.getValue(ProviderId.ZAI).error == null) delay(20) }
         withTimeout(2_000) { while (drawn(id).shows(R.id.refresh_spinner)) delay(20) }
     }
+
+    @Test
+    fun `a deleted widget leaves the list and isn't polled anymore`() = runBlocking {
+        val id = place(showRefresh = true)
+        app.jobs.update(app.store.data.first())
+        app.deleteWidget(id)
+        assertEquals(emptyMap<Int, WidgetConfig>(), app.store.data.first().widgets)
+        assertEquals(0, app.getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs.size)
+    }
 }

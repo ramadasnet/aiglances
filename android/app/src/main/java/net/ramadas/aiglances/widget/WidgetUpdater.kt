@@ -1,6 +1,7 @@
 package net.ramadas.aiglances.widget
 
 import android.app.PendingIntent
+import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -50,6 +51,12 @@ class WidgetUpdater(private val app: App) {
         return WidgetKind.entries.firstOrNull { componentFor(app, it) == provider }
     }
 
+    /**
+     * Deletes the widget from Android, also one that a launcher forgot about. Android lets an app do that with its own
+     * widgets, whichever host they are in, and tells the host to remove what it shows.
+     */
+    fun delete(id: Int) = AppWidgetHost(app, HOST).deleteAppWidgetId(id)
+
     private fun sizes(id: Int, kind: WidgetKind): List<SizeF> {
         val options: Bundle = manager.getAppWidgetOptions(id)
         BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
@@ -93,6 +100,9 @@ class WidgetUpdater(private val app: App) {
     companion object {
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         private const val MAX_SIZES = 4
+
+        /** This app hosts no widgets, so the number means nothing. */
+        private const val HOST = 1
 
         fun componentFor(context: Context, kind: WidgetKind) = ComponentName(
             context,

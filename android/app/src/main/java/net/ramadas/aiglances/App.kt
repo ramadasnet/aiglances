@@ -104,6 +104,13 @@ class App : Application() {
         if (due.isNotEmpty()) scope.launch { refreshNow(due) }
     }
 
+    /** Takes the widget off the home screen as well. */
+    suspend fun deleteWidget(id: Int) {
+        updater.delete(id)
+        removeWidgets(listOf(id))
+    }
+
+    /** For widgets that are gone already. */
     suspend fun removeWidgets(ids: Collection<Int>) {
         jobs.update(store.updateData { it.copy(widgets = it.widgets - ids.toSet()) })
     }
