@@ -257,7 +257,7 @@ private fun Settings(
         IntervalSetting(config, onChange)
         // Rings have no room for it: the provider's details have the reset times.
         if (!config.showsRings) SwitchSetting(R.string.setting_reset, config.showReset) { onChange(config.copy(showReset = it)) }
-        SwitchSetting(R.string.setting_refresh, config.showRefresh) { onChange(config.copy(showRefresh = it)) }
+        SwitchSetting(R.string.setting_refresh, config.showRefresh, R.string.setting_refresh_hint) { onChange(config.copy(showRefresh = it)) }
     }
 }
 
@@ -504,7 +504,7 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
         }
         Text(
             stringResource(
-                if (config.showRefresh) R.string.interval_battery else R.string.interval_battery_app,
+                if (config.showRefresh) R.string.interval_battery else R.string.interval_battery_double_tap,
                 formats.interval(RefreshPolicy.effectiveMinutes(config.intervalMinutes, batterySaver = true)),
             ),
             style = MaterialTheme.typography.bodySmall,
@@ -514,7 +514,7 @@ private fun IntervalSetting(config: WidgetConfig, onChange: (WidgetConfig) -> Un
 }
 
 @Composable
-private fun SwitchSetting(title: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchSetting(title: Int, checked: Boolean, hint: Int? = null, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .padding(top = 12.dp)
@@ -522,7 +522,12 @@ private fun SwitchSetting(title: Int, checked: Boolean, onChange: (Boolean) -> U
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
+            hint?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         Switch(checked, onCheckedChange = null)
     }
 }

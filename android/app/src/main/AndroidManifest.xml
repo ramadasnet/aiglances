@@ -75,6 +75,7 @@
         </receiver>
 
         <receiver android:name=".widget.RefreshReceiver" android:exported="false" />
+        <receiver android:name=".widget.TapReceiver" android:exported="false" />
         <receiver android:name=".widget.PinnedReceiver" android:exported="false" />
 
         <service

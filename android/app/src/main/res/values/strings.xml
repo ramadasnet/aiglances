@@ -232,8 +232,9 @@
     <string name="contrast_warning">Text may be hard to read on some wallpapers.</string>
     <string name="setting_interval">Refresh every</string>
     <string name="interval_battery">%1$s while battery saver is on. Tap the widget\'s refresh button to update it sooner.</string>
-    <string name="interval_battery_app">%1$s while battery saver is on. Tap refresh in this app to update the widget sooner.</string>
+    <string name="interval_battery_double_tap">%1$s while battery saver is on. Double-tap the widget to update it sooner.</string>
     <string name="setting_refresh">Show refresh button</string>
+    <string name="setting_refresh_hint">Without it, double-tap the widget to refresh. A single tap then opens the app a moment later.</string>
     <string name="setting_reset">Show reset time</string>
     <string name="editor_no_provider">Connect a provider first. Your widget will show its usage.</string>
     <string name="editor_connect">Choose a provider</string>

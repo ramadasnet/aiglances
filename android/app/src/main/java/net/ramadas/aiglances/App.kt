@@ -17,6 +17,7 @@ import net.ramadas.aiglances.data.createStateStore
 import net.ramadas.aiglances.refresh.RefreshJobs
 import net.ramadas.aiglances.refresh.RefreshPolicy
 import net.ramadas.aiglances.refresh.UsageRepository
+import net.ramadas.aiglances.widget.DoubleTaps
 import net.ramadas.aiglances.widget.WidgetUpdater
 
 /** Holds the few objects that live as long as the process. All are created on first use. */
@@ -26,6 +27,7 @@ class App : Application() {
     val credentials: CredentialStore by lazy { KeystoreCredentialStore(this) }
     val jobs by lazy { RefreshJobs(this) }
     val updater by lazy { WidgetUpdater(this) }
+    val doubleTaps by lazy { DoubleTaps() }
     val usage by lazy { UsageRepository(store, credentials, createHttp(this), scope, isOnline = jobs::awaitOnline) }
 
     /** Refreshes [ids] and redraws every widget that shows them. */
@@ -51,6 +53,15 @@ class App : Application() {
      */
     suspend fun refreshNow(ids: Collection<ProviderId>, force: Boolean = false) {
         if (!jobs.hasNetwork || !jobs.refreshNow(ids, force)) refresh(ids, force)
+    }
+
+    /** Refreshes what the widget [id] shows, which says so until that is done. */
+    suspend fun refreshWidget(id: Int) {
+        val state = store.data.first()
+        val providers = state.widgets[id]?.providers?.filter { it in state.accounts }.orEmpty()
+        if (providers.isEmpty()) return
+        updater.update(state, listOf(id), refreshing = true)
+        refreshNow(providers, force = true)
     }
 
     /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
