@@ -99,6 +99,7 @@ struct WidgetGuideView: View {
             LabeledContent("Transparency", value: Formats().percent(Double(config.effectiveTransparency)))
             LabeledContent("Refresh every", value: Formats.interval(config.intervalMinutes))
             if !config.showsRings { LabeledContent("Reset time", value: config.showReset ? "Shown" : "Hidden") }
+            LabeledContent("Refresh button", value: config.showRefresh ? "Shown" : "Hidden")
         }
     }
 

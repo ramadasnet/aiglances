@@ -165,11 +165,13 @@ struct SquareIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var interval: IntervalChoice
     @Parameter(title: "Show Reset Time", default: true)
     var showReset: Bool
+    @Parameter(title: "Show Refresh Button", default: true)
+    var showRefresh: Bool
 
     var config: WidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, style: style, theme: theme,
-            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
+            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset, showRefresh: showRefresh,
             barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
@@ -202,12 +204,14 @@ struct BarIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var interval: IntervalChoice
     @Parameter(title: "Show Reset Time", default: true)
     var showReset: Bool
+    @Parameter(title: "Show Refresh Button", default: true)
+    var showRefresh: Bool
 
     var config: WidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: [provider?.provider].compactMap { $0 }, window: limit.window, allLimits: limit == .all,
             theme: theme, background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes,
-            showReset: showReset, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
+            showReset: showReset, showRefresh: showRefresh, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
 }
@@ -241,6 +245,8 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var interval: IntervalChoice
     @Parameter(title: "Show Reset Time", default: true)
     var showReset: Bool
+    @Parameter(title: "Show Refresh Button", default: true)
+    var showRefresh: Bool
 
     // Rings always show the shortest and the longest limit, and have no room for reset times.
     static var parameterSummary: some ParameterSummary {
@@ -256,6 +262,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
                 \.$background
                 \.$transparency
                 \.$interval
+                \.$showRefresh
             }
         } otherwise: {
             Summary {
@@ -271,6 +278,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
                 \.$transparency
                 \.$interval
                 \.$showReset
+                \.$showRefresh
             }
         }
     }
@@ -278,7 +286,7 @@ struct ListIntent: WidgetConfigurationIntent, HasWidgetConfig {
     var config: WidgetConfig {
         WidgetConfig(
             kind: Self.kind, providers: (providers ?? []).compactMap(\.provider), window: limit.window, theme: theme,
-            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset,
+            background: background.rgb, transparency: transparency.percent, intervalMinutes: interval.minutes, showReset: showReset, showRefresh: showRefresh,
             listStyle: listStyle, barColorMode: barColorMode, borderStyle: borderStyle, avatarStyle: avatarStyle, logoColorMode: logoColorMode
         )
     }
