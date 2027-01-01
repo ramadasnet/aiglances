@@ -55,14 +55,16 @@ class App : Application() {
 
     /** Refreshes everything that is connected. With [force], the server reads its providers again instead of using its cache. */
     suspend fun refreshAll(force: Boolean = false) {
-        val state = store.data.first()
+        var state = store.data.first()
+        val ids = state.accounts.keys
         // Without any provider from the server, nothing else asks whether it has one now.
         if (state.server != null && state.accounts.values.none { it.fromServer }) {
             usage.refreshServer(force)
             accountsChanged()
+            state = store.data.first()
         }
-        if (force) updater.update(state, state.widgetsWith(state.accounts.keys), refreshing = true)
-        refresh(state.accounts.keys, force)
+        if (force) updater.update(state, state.widgetsWith(ids), refreshing = true)
+        refresh(ids, force)
     }
 
     /** Call after connecting or disconnecting a provider or the server. */
