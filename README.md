@@ -11,7 +11,7 @@ This page describes the Android app. The iOS app does the same; [its README](ios
   - **Compact** puts the provider logo, bar, limit and time to reset on one line.
   - **Rings** puts the logos side by side, each in two rings. The inner ring is the limit with the shortest range (usually 5-hour), the outer ring the one with the longest (usually weekly or monthly). A provider with one range gets one ring, and a balance is shown as an amount. When there are several limits for one range, the one for the whole plan counts, or else the one closest to running out. The number below a logo is the fuller of its two limits. An exclamation mark means that the provider needs your attention, and a clock that its figures are old. Tap a logo for the details and reset times.
 
-Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval. The app is one screen where you connect your providers and add or edit widgets.
+Each widget has its own theme (Material or Glass), background color, transparency, limit to show and refresh interval, and can hide its refresh button. The app is one screen where you connect your providers and add or edit widgets. On Android it can also delete them, which takes them off the home screen.
 
 Widget bars can change from green to yellow, orange and red as usage rises, or use one fixed color per provider. On Android, pick provider colors when editing the widget.
 Provider logos are monochrome by default, with a colored option for each widget.
@@ -70,7 +70,8 @@ The app talks to providers over HTTPS only. For your own server it also accepts 
 - Widgets that show the same provider share one request, and all providers from your server share one.
 - The interval doubles while battery saver is on.
 - Nothing runs when there are no widgets.
-- The refresh button on a widget updates it right away.
+- The refresh button on a widget updates it right away. So does the one in the app, for all widgets.
+- On Android the launcher turns the refresh icon, for a minute at most, so it also stops when the app was killed.
 
 ## Build
 
