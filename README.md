@@ -71,7 +71,7 @@ The app talks to providers over HTTPS only. For your own server it also accepts 
 - The interval doubles while battery saver is on.
 - Nothing runs when there are no widgets.
 - The refresh button on a widget updates it right away. So does the one in the app, for all widgets, and on Android a double tap on a widget without the button. A single tap on such a widget waits 0.3 seconds for a second one.
-- On Android the launcher turns the refresh icon, for a minute at most, so it also stops when the app was killed.
+- On Android the refresh button turns meanwhile. A widget without it moves its rings or bars instead, or shows a small icon where it has neither. The launcher runs this, for a minute at most, so it also stops when the app was killed.
 
 ## Build
 
