@@ -56,7 +56,7 @@ The server also shows the figures on a password-protected [homepage](companion/R
 | Grok Build | Yes, through the Grok Build CLI | No: no API key can read the plan's limits. | Weekly usage and spending against the monthly pay-as-you-go limit. |
 | OpenRouter | Yes | Yes, [official API](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) | Usage against daily, weekly, and monthly budgets that apply to the key, or monthly key spending when no limit is set. |
 
-The app says the same on each provider's screen. Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
+Unofficial addresses can change or stop working at any time. The routes and terms were checked in December 2026.
 
 ## Your keys
 
@@ -114,7 +114,7 @@ adb shell am start -n net.ramadas.aiglances/.DemoActivity --es url http://10.0.2
 
 1. Add it to `ProviderId` in `data/Models.kt`.
 2. Write a `UsageAdapter` in `providers/` that turns the provider's answer into a `UsageReport`, with tests for its response shapes.
-3. Describe it in `providers/ProviderInfo.kt`, with an honest note about where the figures come from.
+3. Describe it in `providers/ProviderInfo.kt`, and add it to the [table of providers](#connect-your-providers) with an honest note about where the figures come from.
 4. Do the same for [iOS](ios/README.md#add-a-provider).
 5. Add it to the [companion server](companion/README.md#development) too.
 

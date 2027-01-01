@@ -73,7 +73,6 @@
     <string name="route_official">Official API</string>
     <string name="route_unofficial">Unofficial, may stop working</string>
     <string name="route_server_only">Needs the companion server</string>
-    <string name="route_from_server">From your server</string>
     <string name="error_sign_in">The key was rejected. Add a new one.</string>
     <string name="error_no_access">This key can\'t read usage. The plan may have ended, or the key lacks a permission.</string>
     <string name="error_rate_limited">The provider asked for a pause. AI Glances tries again later.</string>
@@ -160,20 +159,7 @@
     <string name="allowance_plan">%1$s: %2$s</string>
     <string name="no_app">No app can open this page.</string>
 
-    <!-- Provider notes. Checked December 2026. -->
-    <string name="notes_claude">The server asks Claude Code on your computer for its usage report, which uses none of your plan. This app can\'t ask by itself: Anthropic doesn\'t allow other apps to use a Claude sign-in, and none of its API keys can read plan limits.</string>
-    <string name="notes_chatgpt">The server asks Codex on your computer, through the interface OpenAI documents for other programs. This app can\'t ask by itself: OpenAI\'s sign-in for other apps doesn\'t include plan limits.</string>
-    <string name="notes_antigravity">The server runs \"agy usage\" on your computer. Each group of models has its own limits. This app can\'t ask by itself: Google\'s terms don\'t allow an Antigravity sign-in to be used in other apps, and there is no API key for the quota.</string>
-    <string name="notes_meta">The server runs \"muse usage\" on your computer. This app can\'t ask by itself: Meta\'s terms limit the Muse Code subscription key to Muse Code itself, and no other key can read plan limits.</string>
-    <string name="notes_copilot">Uses GitHub\'s billing API. It covers plans you pay for yourself, not a seat from an organisation. GitHub reports the credits you used, but not your allowance.</string>
-    <string name="notes_opencode">Uses the usage API from OpenCode\'s docs, and shows your 5-hour, weekly and monthly limits.</string>
-    <string name="notes_commandcode">Uses the same address as Command Code\'s own command line app. It isn\'t in their docs, so it may change or stop working. Their terms restrict automated requests without naming this case.</string>
-    <string name="notes_deepseek">Uses DeepSeek\'s balance API. DeepSeek is pay as you go, so it shows the money you have left instead of a percentage.</string>
-    <string name="notes_zai">Uses the same address as Z.ai\'s own usage plugin. It isn\'t in their API docs, so it may change or stop working. Z.ai limits the coding plan to supported tools; AI Glances only reads the quota and uses none of it.</string>
-    <string name="notes_devin">Uses the same address as Devin\'s own command line and desktop apps. It isn\'t in their docs, so it may change or stop working. Their terms forbid scraping without naming this case. Devin\'s official API reports usage only for Enterprise plans.</string>
-    <string name="notes_capy">Uses Capy\'s usage API. The figures are for your whole organization: credits from your plan and purchases, machine time and reviews.</string>
-    <string name="notes_grok">The server runs \"grok usage\" with the Grok Build CLI on your computer. It shows weekly usage and the monthly limit for pay as you go. This app can\'t ask by itself: no API key can read the plan\'s limits.</string>
-    <string name="notes_openrouter">Uses the official API to show usage against the daily, weekly and monthly budgets that apply to your key. Without a limit, it shows monthly key spending.</string>
+    <!-- How to create a provider key. Checked December 2026. -->
     <string name="steps_copilot">Create a token on GitHub. The link fills in the only permission it needs, \"Plan: read\". Then paste it here.</string>
     <string name="steps_opencode">In the OpenCode Console, create a personal API key in the workspace that has Go. Then paste it here.</string>
     <string name="steps_commandcode">Create an API key in Command Code\'s settings. Then paste it here.</string>

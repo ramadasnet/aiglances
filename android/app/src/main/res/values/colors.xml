@@ -14,7 +14,6 @@
     <color name="glass_fill">#FFFFFF</color>
     <color name="glass_text">#0B0B0F</color>
     <color name="glass_text_secondary">#D90B0B0F</color>
-    <color name="glass_accent">#0A4FB8</color>
     <color name="glass_track">#29000000</color>
 
     <color name="usage_low">#237244</color>
