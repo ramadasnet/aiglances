@@ -13,16 +13,22 @@
         android:layout_height="22dp"
         android:layout_marginEnd="8dp" />
 
-    <ProgressBar
-        android:id="@+id/row_bar"
-        style="@android:style/Widget.ProgressBar.Horizontal"
+    <FrameLayout
+        android:id="@+id/row_bar_box"
         android:layout_width="0dp"
         android:layout_height="8dp"
-        android:layout_weight="1"
-        android:max="1000"
-        android:minHeight="8dp"
-        android:progressDrawable="@drawable/widget_bar"
-        android:saveEnabled="false" />
+        android:layout_weight="1">
+
+        <ProgressBar
+            android:id="@+id/row_bar"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:max="1000"
+            android:minHeight="8dp"
+            android:progressDrawable="@drawable/widget_bar"
+            android:saveEnabled="false" />
+    </FrameLayout>
 
     <!-- One baseline for both sizes of text. Android ignores it in a layout that also centers, like the one around it. -->
     <LinearLayout

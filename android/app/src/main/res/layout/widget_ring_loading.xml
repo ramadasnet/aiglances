@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goes over the track of a ring, in place of what is used, while the widget is refreshed. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ProgressBar
+        android:id="@+id/ring_outer_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:indeterminateDrawable="@drawable/ring_loading_outer"
+        android:indeterminateOnly="true" />
+
+    <ProgressBar
+        android:id="@+id/ring_inner_loading"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:indeterminateDrawable="@drawable/ring_loading_inner"
+        android:indeterminateOnly="true"
+        android:visibility="gone" />
+</FrameLayout>
